@@ -1,0 +1,2944 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TAIPEI.GO // ACID CHROME — 台北離線導航旅伴</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS (Graceful offline fallback built-in) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- Google Fonts: Space Grotesk, JetBrains Mono & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Space Grotesk"', '"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          colors: {
+            acid: {
+              lime: '#d9ff00',
+              ice: '#00f0ff',
+              obsidian: '#090a0f',
+              gunmetal: '#12151e',
+              panel: '#171b26'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --acid-lime: #d9ff00;
+      --cyber-ice: #00f0ff;
+      --chrome-grad: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 26%, #ffffff 50%, #94a3b8 76%, #f1f5f9 100%);
+      --dark-metal: linear-gradient(145deg, #1b202d 0%, #10131b 55%, #181d29 100%);
+    }
+
+    body {
+      background-color: #050609;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(217, 255, 0, 0.08), transparent 34%),
+        radial-gradient(circle at 85% 82%, rgba(0, 240, 255, 0.08), transparent 36%),
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Liquid Silver Chrome Surface (High Contrast Dark Text) */
+    .chrome-surface {
+      background: var(--chrome-grad);
+      color: #090a0f;
+      border: 1.5px solid #ffffff;
+      box-shadow:
+        0 10px 28px -8px rgba(0, 0, 0, 0.7),
+        inset 0 1px 1px rgba(255, 255, 255, 0.95),
+        inset 0 -2px 4px rgba(71, 85, 105, 0.35);
+    }
+
+    /* Brushed Gunmetal Titanium Card (High Contrast Light Text) */
+    .metal-card {
+      background: var(--dark-metal);
+      border: 1.5px solid rgba(203, 213, 225, 0.24);
+      box-shadow:
+        0 10px 25px -6px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .metal-card-active {
+      background: linear-gradient(145deg, #202636 0%, #121620 60%, #1c2230 100%);
+      border: 1.5px solid #d9ff00;
+      box-shadow: 0 0 18px rgba(217, 255, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    /* Acid Lime Primary CTA Button */
+    .btn-acid {
+      background: linear-gradient(135deg, #e5ff4d 0%, #d9ff00 55%, #b8e600 100%);
+      color: #090a0f;
+      border: 1.5px solid #f4ff99;
+      box-shadow: 0 4px 16px rgba(217, 255, 0, 0.28);
+    }
+    .btn-acid:active {
+      transform: scale(0.97);
+    }
+
+    /* Liquid Chrome Pill Button */
+    .btn-chrome {
+      background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 48%, #f8fafc 100%);
+      color: #090a0f;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 4px 14px rgba(255, 255, 255, 0.14);
+    }
+    .btn-chrome:active {
+      transform: scale(0.97);
+    }
+
+    /* Subtle Y2K Halftone Grid Overlay inside Hero */
+    .acid-grid-bg {
+      background-image: radial-gradient(rgba(9, 10, 15, 0.14) 1px, transparent 1px);
+      background-size: 10px 10px;
+    }
+
+    /* Hide scrollbar */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Leaflet Dark Metallic Styling */
+    .leaflet-container {
+      background: #0b0e14 !important;
+      font-family: 'Space Grotesk', 'Noto Sans TC', sans-serif;
+    }
+    .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(108%) saturate(80%);
+    }
+    .acid-pin-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 12px;
+      border-radius: 9999px;
+      border: 2px solid #090a0f;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.8);
+    }
+
+    @keyframes radarPulse {
+      0% { transform: scale(1); opacity: 0.85; }
+      75% { transform: scale(2.2); opacity: 0; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .radar-pulse {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: radarPulse 2s infinite ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-[#d9ff00] selection:text-black">
+
+  <!-- Desktop Metallic Phone Frame / Mobile Full-Bleed Shell -->
+  <div class="min-h-screen flex justify-center sm:py-4 sm:px-3">
+    <div id="app-shell" class="w-full max-w-[480px] bg-[#090a0f] sm:rounded-[36px] sm:border-[2px] sm:border-slate-400/40 sm:shadow-[0_0_60px_rgba(0,0,0,0.9)] flex flex-col relative overflow-hidden min-h-screen sm:min-h-[860px] sm:max-h-[93vh]">
+
+      <!-- ==================== TOP CHROME HEADER BAR ==================== -->
+      <header class="px-4 pt-3.5 pb-2.5 bg-[#0c0e15]/95 backdrop-blur-md border-b border-slate-300/20 z-20 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl chrome-surface flex items-center justify-center font-black text-base tracking-tighter select-none">
+              ✦
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-base font-black tracking-tight text-white leading-none">TAIPEI.GO</h1>
+                <span class="font-mono text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#d9ff00] text-black leading-none">ACID//26</span>
+              </div>
+              <p class="text-[11px] text-slate-400 font-medium mt-0.5">台北液態金屬離線導航・行程分帳本</p>
+            </div>
+          </div>
+
+          <!-- Offline Status & Sync Pill -->
+          <button onclick="openModal('sync-modal')" class="min-h-[38px] px-3 py-1.5 rounded-full metal-card hover:border-slate-300/60 active:scale-95 transition flex items-center gap-1.5">
+            <span id="network-dot" class="w-2 h-2 rounded-full bg-[#d9ff00]"></span>
+            <span id="network-label" class="font-mono text-[11px] font-bold text-slate-200">OFFLINE READY</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== MAIN SCROLLABLE VIEWPORT ==================== -->
+      <main id="main-scroll" class="flex-1 overflow-y-auto pb-28 px-3.5 pt-3 space-y-4">
+
+        <!-- ==================== PERSISTENT BENTO HERO DASHBOARD (今日天氣 + 下一站 + 總花費) ==================== -->
+        <section id="hero-bento" class="space-y-2.5">
+          <!-- Top Row: Live Weather Card + Total Spend Card -->
+          <div class="grid grid-cols-12 gap-2.5">
+            <!-- Card 1: 今日天氣 (Live Weather) -->
+            <button onclick="openWeatherPanel()" class="col-span-7 metal-card hover:border-slate-300/50 active:scale-[0.99] transition rounded-2xl p-3 text-left relative overflow-hidden group">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#00f0ff] flex items-center gap-1">
+                  <span>✺</span> 今日天氣
+                </span>
+                <span id="hero-weather-zone" class="text-[10px] font-bold bg-white/10 text-slate-200 px-2 py-0.5 rounded-full">台北市區</span>
+              </div>
+              <div class="flex items-center justify-between mt-1.5">
+                <div>
+                  <div class="flex items-baseline gap-1.5">
+                    <span id="hero-weather-temp" class="font-mono text-2xl font-extrabold text-white tracking-tight">--°C</span>
+                    <span id="hero-weather-rain" class="font-mono text-[11px] font-bold text-[#00f0ff]">☔--%</span>
+                  </div>
+                  <p id="hero-weather-desc" class="text-[11px] text-slate-300 font-medium truncate mt-0.5">載入即時氣象中...</p>
+                </div>
+                <span id="hero-weather-icon" class="text-3xl leading-none select-none">⛅</span>
+              </div>
+            </button>
+
+            <!-- Card 3: 總花費 (Total Group Spend) -->
+            <button onclick="switchTab('expenses')" class="col-span-5 metal-card hover:border-slate-300/50 active:scale-[0.99] transition rounded-2xl p-3 text-left flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#d9ff00]">◈ 總花費</span>
+                <span class="text-[10px] text-slate-400 font-mono">分帳 ➔</span>
+              </div>
+              <div class="mt-1">
+                <div id="hero-total-hkd" class="font-mono text-lg font-extrabold text-white leading-tight truncate">HK$ 0</div>
+                <div id="hero-total-twd" class="font-mono text-[11px] font-bold text-slate-300 truncate">NT$ 0</div>
+                <div id="hero-avg-hkd" class="text-[10px] text-slate-400 font-medium mt-0.5 truncate">人均 HK$ 0</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Card 2: 下一站 (Next Stop Gleaming Liquid Chrome Spotlight) -->
+          <div class="chrome-surface acid-grid-bg rounded-2xl p-3.5 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="bg-[#090a0f] text-[#d9ff00] font-mono text-[10px] font-extrabold px-2 py-0.5 rounded-md tracking-wider flex items-center gap-1">
+                  <span>✦</span> NEXT STOP // 下一站
+                </span>
+                <span id="hero-next-day-time" class="font-mono text-xs font-extrabold text-slate-900 bg-white/80 px-2 py-0.5 rounded-md border border-slate-900/15">
+                  DAY 01 · 09:30
+                </span>
+              </div>
+              <button id="hero-mark-done-btn" onclick="completeNextStopFromHero()" class="text-[11px] font-extrabold bg-slate-900/10 hover:bg-slate-900/20 text-slate-900 px-2.5 py-1 rounded-lg transition">
+                ✓ 標記已去
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <h2 id="hero-next-title" class="text-base font-black text-slate-950 truncate leading-snug">阜杭豆漿（華山市場）</h2>
+                <p id="hero-next-meta" class="text-xs font-bold text-slate-700 truncate mt-0.5">🚇 BL/R 善導寺站 5號出口</p>
+              </div>
+              <button id="hero-nav-btn" onclick="navigateNextStopFromHero()" class="shrink-0 min-h-[46px] px-4 py-2.5 rounded-xl bg-[#090a0f] hover:bg-slate-900 active:scale-95 text-[#d9ff00] font-extrabold text-xs flex items-center gap-1.5 shadow-lg border border-slate-800 transition">
+                <span class="text-base leading-none">🧭</span>
+                <span>即刻導航</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 1: 時間軸行程表 (VERTICAL CHROME TIMELINE) ==================== -->
+        <section id="tab-itinerary" class="space-y-3.5">
+          <!-- Day Selector Pills + Add Day -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5" id="day-tabs-container">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Hotel Base + 1-Tap Route Optimizer Control Bar -->
+          <div class="metal-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-extrabold text-white">⚡ 順路排程引擎</span>
+                <span id="day-distance-badge" class="font-mono text-[10px] font-bold bg-white/10 text-[#00f0ff] px-2 py-0.5 rounded-full">0.0 KM</span>
+              </div>
+              <p id="itinerary-hotel-hint" class="text-[11px] text-slate-300 truncate">起點：西門町 · 自動排最短路線兼重算時間軸</p>
+            </div>
+            <button onclick="optimizeCurrentDayRoute()" class="shrink-0 min-h-[48px] px-3.5 py-2 rounded-xl btn-acid font-black text-xs flex items-center gap-1.5">
+              <span>⚡</span>
+              <span>一鍵順路排程</span>
+            </button>
+          </div>
+
+          <!-- Vertical Metallic Timeline Spine & Cards -->
+          <div id="itinerary-stops-list" class="relative space-y-1 pt-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Add Stop / Delete Day Row -->
+          <div class="flex items-center gap-2.5 pt-2">
+            <button onclick="openAddStopModal()" class="flex-1 min-h-[52px] rounded-2xl btn-chrome font-black text-sm flex items-center justify-center gap-2">
+              <span class="text-base">＋</span> 新增時間軸行程點
+            </button>
+            <button onclick="deleteCurrentDay()" id="delete-day-btn" class="min-h-[52px] px-4 rounded-2xl metal-card text-slate-300 hover:text-rose-400 hover:border-rose-400/50 text-xs font-bold transition">
+              刪日
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: 雙模式地圖導航 (ONLINE LEAFLET + OFFLINE VECTOR RADAR) ==================== -->
+        <section id="tab-map" class="hidden space-y-3">
+          <!-- Mode Switcher & Layer Toggles -->
+          <div class="metal-card rounded-2xl p-2.5 space-y-2.5">
+            <div class="grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
+              <button id="map-mode-online-btn" onclick="setMapMode('online')" class="min-h-[42px] rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5">
+                <span>🗺️</span> 街道地圖
+              </button>
+              <button id="map-mode-offline-btn" onclick="setMapMode('offline')" class="min-h-[42px] rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5">
+                <span>📡</span> 離線雷達捷運圖
+              </button>
+            </div>
+
+            <!-- Quick Day & Layer Filter Row -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="map-day-pills">
+                <!-- Populated dynamically -->
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="toggle-food-pins-btn" onclick="toggleMapFoodPins()" class="min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold border transition">
+                  🍢 夜市美食點
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Map Viewport Container (Online Leaflet + Offline SVG Radar) -->
+          <div class="relative rounded-2xl overflow-hidden border-[1.5px] border-slate-300/35 shadow-2xl bg-[#080b11]" style="height: 330px;">
+            <!-- Online Leaflet Container -->
+            <div id="leaflet-map-box" class="w-full h-full z-10"></div>
+
+            <!-- Offline Chrome Radar & MRT Schematic SVG Map -->
+            <div id="offline-radar-box" class="hidden w-full h-full relative bg-[#070a10] select-none overflow-hidden">
+              <svg id="radar-svg" viewBox="0 0 440 330" class="w-full h-full block touch-none">
+                <!-- Cyber Radar Concentric Rings & Grid -->
+                <defs>
+                  <radialGradient id="radarGlow" cx="50%" cy="52%" r="55%">
+                    <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.11" />
+                    <stop offset="65%" stop-color="#d9ff00" stop-opacity="0.04" />
+                    <stop offset="100%" stop-color="#070a10" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect width="440" height="330" fill="#070a10" />
+                <rect width="440" height="330" fill="url(#radarGlow)" />
+
+                <g id="radar-pan-group">
+                  <!-- Coordinate Wireframe -->
+                  <g stroke="#162030" stroke-width="1">
+                    <line x1="0" y1="55" x2="440" y2="55" />
+                    <line x1="0" y1="110" x2="440" y2="110" />
+                    <line x1="0" y1="165" x2="440" y2="165" />
+                    <line x1="0" y1="220" x2="440" y2="220" />
+                    <line x1="0" y1="275" x2="440" y2="275" />
+                    <line x1="88" y1="0" x2="88" y2="330" />
+                    <line x1="176" y1="0" x2="176" y2="330" />
+                    <line x1="264" y1="0" x2="264" y2="330" />
+                    <line x1="352" y1="0" x2="352" y2="330" />
+                  </g>
+                  <circle cx="195" cy="185" r="55" fill="none" stroke="#1e293b" stroke-dasharray="3 3" />
+                  <circle cx="195" cy="185" r="115" fill="none" stroke="#1e293b" stroke-dasharray="3 3" />
+                  <circle cx="195" cy="185" r="175" fill="none" stroke="#1e293b" stroke-dasharray="3 3" />
+
+                  <!-- Stylized Tamsui & Keelung Rivers -->
+                  <path d="M 55,15 C 82,65 112,115 115,185 C 116,235 102,285 95,330" fill="none" stroke="#0f2942" stroke-width="12" stroke-linecap="round" />
+                  <path d="M 112,135 C 165,120 225,125 290,152 C 345,172 395,165 435,145" fill="none" stroke="#0f2942" stroke-width="8" stroke-linecap="round" />
+
+                  <!-- Schematic Taipei MRT Lines -->
+                  <!-- Red Line (淡水信義線) -->
+                  <path id="mrt-red-path" fill="none" stroke="#E3002C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.72" />
+                  <!-- Blue Line (板南線) -->
+                  <path id="mrt-blue-path" fill="none" stroke="#0070BD" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.72" />
+                  <!-- Green Line (松山新店線) -->
+                  <path id="mrt-green-path" fill="none" stroke="#008659" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.72" />
+                  <!-- Orange Line (中和新蘆線) -->
+                  <path id="mrt-orange-path" fill="none" stroke="#F8B61C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.68" />
+                  <!-- Brown Line (文湖線) -->
+                  <path id="mrt-brown-path" fill="none" stroke="#C48C31" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.68" />
+
+                  <!-- Dynamic Day Route Polyline & Pins -->
+                  <g id="radar-dynamic-layer"></g>
+                </g>
+              </svg>
+
+              <!-- Offline Radar Zoom & Reset Controls -->
+              <div class="absolute top-2.5 right-2.5 flex flex-col gap-1.5 z-20">
+                <button onclick="zoomRadar(1.25)" class="w-9 h-9 rounded-xl metal-card text-white font-mono font-bold text-base flex items-center justify-center">+</button>
+                <button onclick="zoomRadar(0.8)" class="w-9 h-9 rounded-xl metal-card text-white font-mono font-bold text-base flex items-center justify-center">−</button>
+                <button onclick="resetRadarView()" class="w-9 h-9 rounded-xl metal-card text-[#00f0ff] font-mono font-bold text-[10px] flex items-center justify-center">RST</button>
+              </div>
+
+              <!-- MRT Mini Legend -->
+              <div class="absolute bottom-2 left-2.5 bg-black/80 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-white/10 flex items-center gap-2 text-[10px] text-slate-300 pointer-events-none">
+                <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-[#E3002C] inline-block"></i>紅</span>
+                <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-[#0070BD] inline-block"></i>藍</span>
+                <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-[#008659] inline-block"></i>綠</span>
+                <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-[#d9ff00] inline-block"></i>行程線</span>
+              </div>
+            </div>
+
+            <!-- Floating GPS & Taipei Mock GPS Controls -->
+            <div class="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5">
+              <button onclick="locateUserGPS()" class="min-h-[38px] px-3 py-1.5 rounded-xl bg-black/85 hover:bg-black text-white border border-slate-300/40 text-xs font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-xs">
+                <span>📍</span> 我嘅位置
+              </button>
+              <button onclick="simulateTaipeiMainStationGPS()" class="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-black/85 hover:bg-black text-[#00f0ff] border border-[#00f0ff]/40 text-[11px] font-bold shadow-lg backdrop-blur-xs">
+                🧪 模擬喺台北車站
+              </button>
+            </div>
+          </div>
+
+          <!-- Horizontal Quick Stop Selector Strip -->
+          <div id="map-stops-strip" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Selected Stop Navigation Control Sheet (底部導航控制卡) -->
+          <div id="nav-control-sheet" class="chrome-surface rounded-2xl p-4 space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: 夜市／美食地圖 & 必食清單 (NIGHT MARKETS & FOOD) ==================== -->
+        <section id="tab-food" class="hidden space-y-3.5">
+          <!-- Header & Progress -->
+          <div class="metal-card rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h2 class="text-sm font-black text-white">🍢 台北夜市 & 必食雷達</h2>
+                <span id="food-progress-badge" class="font-mono text-[11px] font-extrabold bg-[#d9ff00] text-black px-2 py-0.5 rounded-full">0/0 已食</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">每間必食都可一鍵導航、排入時間軸或者即刻記帳</p>
+            </div>
+            <button onclick="openAddFoodModal()" class="min-h-[44px] px-3.5 py-2 rounded-xl btn-chrome font-black text-xs shrink-0">
+              ＋加私藏
+            </button>
+          </div>
+
+          <!-- District / Night Market Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="food-hub-filters">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Status Filter Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="food-status-filters">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Food Cards List -->
+          <div id="food-cards-list" class="space-y-2.5">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: 旅費記帳 & 朋友分帳 (TWD/HKD SPLIT) ==================== -->
+        <section id="tab-expenses" class="hidden space-y-3.5">
+          <!-- Exchange Rate & Friends Bar -->
+          <div class="metal-card rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div>
+                <div class="text-xs font-extrabold text-white">💱 離線匯率設定</div>
+                <div class="text-[11px] text-slate-400">改匯率即時重算全團港幣／台幣</div>
+              </div>
+              <div class="flex items-center gap-1.5 bg-black/50 border border-slate-400/30 px-2.5 py-1.5 rounded-xl">
+                <span class="font-mono text-xs font-bold text-slate-300">1 HK$ =</span>
+                <input id="exchange-rate-input" type="number" step="0.01" min="0.1" onchange="updateExchangeRate(this.value)" class="w-16 text-center font-mono font-extrabold text-sm text-[#d9ff00] bg-slate-900 rounded-lg py-1 border border-slate-600 focus:outline-none focus:border-[#d9ff00]" />
+                <span class="font-mono text-xs font-bold text-slate-300">NT$</span>
+              </div>
+            </div>
+
+            <!-- Friends Manager -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-white">👥 同行旅伴（撳名可移除）</span>
+                <span id="friends-count-label" class="font-mono text-[11px] text-[#00f0ff] font-bold">4 人</span>
+              </div>
+              <div id="friends-chips-container" class="flex flex-wrap gap-1.5">
+                <!-- Populated dynamically -->
+              </div>
+              <div class="mt-2.5 flex items-center gap-2">
+                <input id="new-friend-input" type="text" maxlength="12" placeholder="新增旅伴名（如：Chloe）" onkeydown="if(event.key==='Enter') addFriend()" class="flex-1 min-h-[44px] text-xs bg-black/50 text-white border border-slate-600/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]" />
+                <button onclick="addFriend()" class="min-h-[44px] px-4 rounded-xl btn-chrome text-xs font-black shrink-0">
+                  ＋加人
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Add New Expense Form -->
+          <div class="metal-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-black text-white flex items-center gap-1.5"><span>✦</span> 新增一筆消費</h3>
+              <span id="expense-prefill-badge" class="hidden text-[10px] font-extrabold bg-[#d9ff00] text-black px-2 py-0.5 rounded-full">已由美食帶入</span>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-7">
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">消費項目</label>
+                <input id="exp-title" type="text" placeholder="例：饒河胡椒餅 + 手搖" class="w-full min-h-[46px] text-sm bg-black/50 text-white border border-slate-600/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]" />
+              </div>
+              <div class="col-span-5">
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">分類</label>
+                <select id="exp-category" class="w-full min-h-[46px] text-xs font-bold bg-black/50 text-white border border-slate-600/60 rounded-xl px-2.5 focus:outline-none focus:border-[#d9ff00]">
+                  <option value="🍢 夜市飲食">🍢 夜市飲食</option>
+                  <option value="🚕 交通捷運">🚕 交通捷運</option>
+                  <option value="🛍️ 手信購物">🛍️ 手信購物</option>
+                  <option value="🎟️ 門票娛樂">🎟️ 門票娛樂</option>
+                  <option value="🏨 住宿其他">🏨 住宿其他</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-7">
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">金額</label>
+                <input id="exp-amount" type="number" inputmode="decimal" step="0.1" min="0" placeholder="0" class="w-full min-h-[46px] font-mono text-base font-extrabold bg-black/50 text-[#d9ff00] border border-slate-600/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]" />
+              </div>
+              <div class="col-span-5">
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">幣別</label>
+                <div class="grid grid-cols-2 bg-black/60 p-1 rounded-xl border border-slate-700 min-h-[46px]">
+                  <button type="button" id="curr-btn-twd" onclick="setExpenseCurrency('TWD')" class="text-xs font-black rounded-lg bg-[#d9ff00] text-black transition">NT$</button>
+                  <button type="button" id="curr-btn-hkd" onclick="setExpenseCurrency('HKD')" class="text-xs font-bold rounded-lg text-slate-300 transition">HK$</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">邊個俾錢先？（付款人）</label>
+              <select id="exp-payer" class="w-full min-h-[46px] text-xs font-bold bg-black/50 text-white border border-slate-600/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-[11px] font-bold text-slate-400">邊幾個夾呢筆？（撳名可剔除）</label>
+                <button type="button" onclick="selectAllSplitters()" class="text-[11px] font-extrabold text-[#00f0ff]">全選所有人</button>
+              </div>
+              <div id="exp-splitters-container" class="flex flex-wrap gap-1.5">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <button onclick="submitNewExpense()" class="w-full min-h-[50px] rounded-xl btn-acid font-black text-sm">
+              ＋ 記低呢筆數
+            </button>
+          </div>
+
+          <!-- Minimum-Transfer Settlement Chrome Card -->
+          <div class="chrome-surface rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-black text-slate-950 flex items-center gap-1">🤝 最簡夾錢結算</h3>
+                <p class="text-[11px] font-semibold text-slate-700">自動抵銷互欠，最少次數 PayMe / FPS 找清</p>
+              </div>
+              <button onclick="copyWhatsAppSettlement()" class="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#090a0f] text-[#d9ff00] text-xs font-extrabold flex items-center gap-1.5 shrink-0 shadow">
+                <span>📋</span> 複製 WhatsApp
+              </button>
+            </div>
+            <div id="settlement-list" class="space-y-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Expense History -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="font-mono text-xs font-bold text-slate-400 uppercase tracking-wider">EXPENSE LOG // 帳單明細</h3>
+              <span id="expense-count-label" class="font-mono text-xs text-slate-400">0 筆</span>
+            </div>
+            <div id="expense-history-list" class="space-y-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: 離線工具箱 (HOTEL BASE, DRIVER BIG CARD, SYNC) ==================== -->
+        <section id="tab-toolkit" class="hidden space-y-3.5">
+          <!-- Hotel Base Selector -->
+          <div class="metal-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl chrome-surface flex items-center justify-center text-lg shrink-0">🏨</div>
+              <div>
+                <h3 class="text-sm font-black text-white">住宿起點地區設定</h3>
+                <p class="text-[11px] text-slate-400">影響「一鍵順路排程」起點及地圖上嘅酒店大本營地標</p>
+              </div>
+            </div>
+            <select id="hotel-zone-select" onchange="updateHotelZone(this.value)" class="w-full min-h-[48px] text-sm font-bold bg-black/60 text-white border border-slate-500/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+          <!-- Taxi Driver Big Card -->
+          <div class="metal-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-[#d9ff00] text-black flex items-center justify-center text-lg font-black shrink-0">🚕</div>
+              <div>
+                <h3 class="text-sm font-black text-white">的士／Uber 司機放大卡</h3>
+                <p class="text-[11px] text-slate-400">深夜返酒店或無網時，全螢幕高反差繁體字俾司機睇</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <input id="driver-hotel-name" type="text" oninput="saveDriverCardInfo()" placeholder="酒店名稱（例：西門町意舍酒店 amba）" class="w-full min-h-[46px] text-sm font-bold bg-black/50 text-white border border-slate-600/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]" />
+              <input id="driver-hotel-address" type="text" oninput="saveDriverCardInfo()" placeholder="詳細地址（例：台北市萬華區武昌街二段77號）" class="w-full min-h-[46px] text-sm bg-black/50 text-white border border-slate-600/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]" />
+            </div>
+            <button onclick="openDriverFullscreen()" class="w-full min-h-[50px] rounded-xl btn-acid font-black text-sm flex items-center justify-center gap-2">
+              <span>🔍</span> 全螢幕放大回程酒店卡
+            </button>
+          </div>
+
+          <!-- WhatsApp Sync Code & Backup -->
+          <div class="metal-card rounded-2xl p-4 space-y-3">
+            <div>
+              <h3 class="text-sm font-black text-white">🔄 行程 & 帳目離線同步碼</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">一鍵匯出 Base64 同步碼貼去 WhatsApp Group，朋友貼上即刻同步晒最新時間軸同數簿！</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openModal('sync-modal')" class="min-h-[48px] rounded-xl btn-chrome font-black text-xs">
+                📤 匯出 / 匯入同步碼
+              </button>
+              <button onclick="downloadBackupFile()" class="min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/15 font-bold text-xs">
+                💾 下載 JSON 備份
+              </button>
+            </div>
+            <div class="pt-2 border-t border-white/10 flex items-center justify-between">
+              <span class="text-[11px] text-slate-400">想還原預設 3 日台北示範資料？</span>
+              <button onclick="openModal('reset-confirm-modal')" class="text-xs font-extrabold text-rose-400 hover:text-rose-300 py-1">
+                重設示範資料
+              </button>
+            </div>
+          </div>
+
+          <!-- Offline Taipei Survival Cheat Sheet -->
+          <div class="metal-card rounded-2xl p-4 space-y-2.5 text-xs">
+            <h3 class="text-sm font-black text-white">⚡ 台北離線急救錦囊</h3>
+            <div class="p-3 rounded-xl bg-black/40 border border-white/10 text-slate-300 leading-relaxed">
+              <strong class="text-[#d9ff00]">🚇 捷運嚴禁飲食：</strong>入閘後飲水、食香口膠都罰 NT$1,500 起。悠遊卡喺 7-11／全家增值只收現金。
+            </div>
+            <div class="p-3 rounded-xl bg-black/40 border border-white/10 text-slate-300 leading-relaxed">
+              <strong class="text-[#00f0ff]">🧾 退稅 & 電壓：</strong>同日同店貼有 TRS 滿 NT$2,000 帶入台證＋護照退 5%。台灣為 110V 兩腳扁插。緊急報警 110 / 救護 119。
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- ==================== CHUNKY 5-TAB METALLIC BOTTOM DOCK (單手好撳) ==================== -->
+      <nav class="fixed sm:absolute bottom-0 left-0 right-0 z-30 px-2.5 pb-2.5 pt-1.5 bg-gradient-to-t from-[#050609] via-[#090a0f]/95 to-transparent">
+        <div class="max-w-[460px] mx-auto bg-[#131722]/95 backdrop-blur-xl border-[1.5px] border-slate-300/30 rounded-2xl p-1.5 grid grid-cols-5 gap-1 shadow-[0_-8px_30px_rgba(0,0,0,0.8)]">
+          <button onclick="switchTab('itinerary')" id="nav-itinerary" class="min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition">
+            <span class="text-lg leading-none">🗓️</span>
+            <span class="text-[11px] font-black">行程</span>
+          </button>
+          <button onclick="switchTab('map')" id="nav-map" class="min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition">
+            <span class="text-lg leading-none">🧭</span>
+            <span class="text-[11px] font-bold">導航</span>
+          </button>
+          <button onclick="switchTab('food')" id="nav-food" class="min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition">
+            <span class="text-lg leading-none">🍢</span>
+            <span class="text-[11px] font-bold">夜市</span>
+          </button>
+          <button onclick="switchTab('expenses')" id="nav-expenses" class="min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition">
+            <span class="text-lg leading-none">💰</span>
+            <span class="text-[11px] font-bold">分帳</span>
+          </button>
+          <button onclick="switchTab('toolkit')" id="nav-toolkit" class="min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition">
+            <span class="text-lg leading-none">🧰</span>
+            <span class="text-[11px] font-bold">工具</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- ==================== TOAST & MODALS ==================== -->
+
+      <!-- High-Contrast Acid Toast -->
+      <div id="toast-box" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden max-w-[90vw] sm:max-w-[420px] bg-[#121621] text-white text-xs font-extrabold px-4 py-3 rounded-2xl shadow-2xl border-[1.5px] border-[#d9ff00] text-center leading-relaxed">
+      </div>
+
+      <!-- Modal 1: Add / Edit Itinerary Stop -->
+      <div id="add-stop-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="metal-card w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 animate-slide-up">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-black text-white">✦ 新增時間軸行程點</h3>
+            <button onclick="closeModal('add-stop-modal')" class="w-9 h-9 rounded-full bg-white/10 text-white font-bold">✕</button>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">地點／餐廳名稱 *</label>
+              <input id="stop-title-input" type="text" placeholder="例：華山1914文創園區 / 雙連圓仔湯" class="w-full min-h-[46px] text-sm bg-black/60 text-white border border-slate-500/60 rounded-xl px-3.5 focus:outline-none focus:border-[#d9ff00]" />
+            </div>
+            <div class="grid grid-cols-12 gap-2.5">
+              <div class="col-span-5">
+                <label class="block text-xs font-bold text-slate-300 mb-1">時間</label>
+                <input id="stop-time-input" type="time" value="14:00" class="w-full min-h-[46px] font-mono text-sm font-bold bg-black/60 text-[#d9ff00] border border-slate-500/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]" />
+              </div>
+              <div class="col-span-7">
+                <label class="block text-xs font-bold text-slate-300 mb-1">分類標籤</label>
+                <select id="stop-cat-input" class="w-full min-h-[46px] text-xs font-bold bg-black/60 text-white border border-slate-500/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]">
+                  <option value="📸 景點打卡">📸 景點打卡</option>
+                  <option value="🍢 夜市掃街">🍢 夜市掃街</option>
+                  <option value="🍜 人氣美食">🍜 人氣美食</option>
+                  <option value="🛍️ 行街買嘢">🛍️ 行街買嘢</option>
+                  <option value="☕ 文青咖啡">☕ 文青咖啡</option>
+                  <option value="♨️ 溫泉放鬆">♨️ 溫泉放鬆</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">台北地區（用於地圖座標 & 順路計算）</label>
+              <select id="stop-zone-input" class="w-full min-h-[46px] text-xs font-bold bg-black/60 text-white border border-slate-500/60 rounded-xl px-3 focus:outline-none focus:border-[#d9ff00]">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">捷運出口／備註貼士</label>
+              <input id="stop-notes-input" type="text" placeholder="例：忠孝新生站 1號出口行 3 分鐘" class="w-full min-h-[46px] text-sm bg-black/60 text-white border border-slate-500/60 rounded-xl px-3.5 focus:outline-none focus:border-[#d9ff00]" />
+            </div>
+          </div>
+          <div class="flex gap-2.5 pt-1">
+            <button onclick="closeModal('add-stop-modal')" class="flex-1 min-h-[48px] rounded-xl bg-white/10 text-slate-200 font-bold text-sm">取消</button>
+            <button onclick="confirmAddStop()" class="flex-1 min-h-[48px] rounded-xl btn-acid font-black text-sm">加入時間軸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 2: Schedule Food into Day + Time -->
+      <div id="pick-day-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="metal-card w-full max-w-[430px] rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 animate-slide-up">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-black text-white">🗓️ 排入時間軸行程</h3>
+            <button onclick="closeModal('pick-day-modal')" class="w-9 h-9 rounded-full bg-white/10 text-white font-bold">✕</button>
+          </div>
+          <p id="pick-day-food-name" class="text-xs text-[#d9ff00] font-bold"></p>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">預計到達時間</label>
+            <input id="pick-day-time-input" type="time" value="19:30" class="w-full min-h-[46px] font-mono text-sm font-bold bg-black/60 text-[#d9ff00] border border-slate-500/60 rounded-xl px-3" />
+          </div>
+          <div id="pick-day-buttons" class="grid grid-cols-2 gap-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 3: Add Custom Food -->
+      <div id="add-food-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="metal-card w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 space-y-3 animate-slide-up">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-black text-white">🍢 新增私藏必食</h3>
+            <button onclick="closeModal('add-food-modal')" class="w-9 h-9 rounded-full bg-white/10 text-white font-bold">✕</button>
+          </div>
+          <div class="space-y-2.5">
+            <input id="food-name-input" type="text" placeholder="店名／必食名稱（例：陳三鼎青蛙撞奶）" class="w-full min-h-[46px] text-sm bg-black/60 text-white border border-slate-500/60 rounded-xl px-3.5 focus:outline-none focus:border-[#d9ff00]" />
+            <div class="grid grid-cols-2 gap-2">
+              <select id="food-hub-input" class="w-full min-h-[46px] text-xs font-bold bg-black/60 text-white border border-slate-500/60 rounded-xl px-3"></select>
+              <input id="food-price-input" type="number" placeholder="約 NT$ 價錢 (例: 80)" class="w-full min-h-[46px] font-mono text-xs font-bold bg-black/60 text-[#d9ff00] border border-slate-500/60 rounded-xl px-3" />
+            </div>
+            <input id="food-exit-input" type="text" placeholder="捷運站 & 出口（例：雙連站 1號出口）" class="w-full min-h-[46px] text-xs bg-black/60 text-white border border-slate-500/60 rounded-xl px-3.5" />
+            <input id="food-tip-input" type="text" placeholder="必食貼士（例：米芝蓮必比登推介，要趁熱食）" class="w-full min-h-[46px] text-xs bg-black/60 text-white border border-slate-500/60 rounded-xl px-3.5" />
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button onclick="closeModal('add-food-modal')" class="flex-1 min-h-[48px] rounded-xl bg-white/10 text-slate-200 font-bold text-sm">取消</button>
+            <button onclick="confirmAddFood()" class="flex-1 min-h-[48px] rounded-xl btn-acid font-black text-sm">加入必食</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 4: Base64 / JSON Sync Modal -->
+      <div id="sync-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="metal-card w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 animate-slide-up">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-black text-white">📲 旅伴離線同步碼 (Base64)</h3>
+            <button onclick="closeModal('sync-modal')" class="w-9 h-9 rounded-full bg-white/10 text-white font-bold">✕</button>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            撳「複製同步碼」貼去 WhatsApp 群組；或者將朋友傳嚟嘅同步碼貼落下面再撳「載入同步碼」，全團行程同數簿即刻一致！
+          </p>
+          <textarea id="sync-json-textarea" rows="5" placeholder="貼上朋友傳嚟嘅同步碼..." class="w-full text-[11px] font-mono bg-black/70 text-[#00f0ff] border border-slate-600 rounded-xl p-3 focus:outline-none focus:border-[#d9ff00]"></textarea>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="copySyncCode()" class="min-h-[48px] rounded-xl btn-chrome font-black text-xs">
+              📋 複製同步碼
+            </button>
+            <button onclick="importSyncCode()" class="min-h-[48px] rounded-xl btn-acid font-black text-xs">
+              📥 載入同步碼
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 5: Reset Demo Data Confirm -->
+      <div id="reset-confirm-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="metal-card w-full max-w-[360px] rounded-3xl p-5 space-y-3.5 animate-slide-up text-center">
+          <div class="text-3xl">⚠️</div>
+          <h3 class="text-base font-black text-white">確定重設為預設 3 日行程？</h3>
+          <p class="text-xs text-slate-400">目前自訂嘅時間軸、美食進度同埋分帳紀錄將會還原做示範資料。</p>
+          <div class="flex gap-2.5 pt-1">
+            <button onclick="closeModal('reset-confirm-modal')" class="flex-1 min-h-[46px] rounded-xl bg-white/10 text-white font-bold text-xs">取消</button>
+            <button onclick="resetToDemoData()" class="flex-1 min-h-[46px] rounded-xl bg-rose-600 text-white font-black text-xs">確定重設</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 6: Full-Screen Taxi Driver Card (Supports Any Stop or Hotel) -->
+      <div id="driver-fullscreen-modal" class="hidden fixed inset-0 z-50 bg-[#d9ff00] text-slate-950 flex flex-col justify-between p-6">
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-xs font-black uppercase tracking-widest bg-slate-950 text-[#d9ff00] px-3.5 py-1.5 rounded-full">🚕 請載我們到此目的地</span>
+          <button onclick="closeModal('driver-fullscreen-modal')" class="min-h-[44px] bg-slate-950 text-white text-xs font-black px-4 py-2 rounded-full">關閉 ✕</button>
+        </div>
+        <div class="my-auto space-y-5 py-6">
+          <p class="text-xl font-extrabold text-slate-800">司機大哥您好，麻煩請載我們到：</p>
+          <div id="fs-hotel-name" class="text-3xl sm:text-4xl font-black leading-tight border-b-4 border-slate-950 pb-4"></div>
+          <div id="fs-hotel-address" class="text-2xl sm:text-3xl font-extrabold leading-snug text-slate-900"></div>
+        </div>
+        <div class="text-center text-sm font-black text-slate-900">
+          謝謝您！辛苦了 🙏
+        </div>
+      </div>
+
+      <!-- Modal 7: 4-Zone Live Weather & 5-Day Forecast Drawer -->
+      <div id="weather-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-[#0e111a] border-[1.5px] border-slate-300/35 w-full max-w-[465px] rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 space-y-3.5 animate-slide-up shadow-2xl max-h-[88vh] overflow-y-auto">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-black text-white flex items-center gap-1.5">
+                <span>✺</span> 台北 4 區即時氣溫 & 預報
+              </h3>
+              <p id="weather-cache-status" class="text-[11px] text-slate-400 font-medium">檢查氣象快取中...</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="refreshAllWeather(true)" id="modal-weather-refresh-btn" class="min-h-[38px] px-3 rounded-full btn-acid text-xs font-black flex items-center gap-1">
+                <span>🔄</span> 更新
+              </button>
+              <button onclick="closeModal('weather-modal')" class="w-9 h-9 rounded-full bg-white/10 text-white font-bold text-xs">✕</button>
+            </div>
+          </div>
+
+          <!-- 4 Sub-Region Switcher -->
+          <div id="weather-region-tabs" class="grid grid-cols-2 gap-2"></div>
+
+          <!-- Current Weather Chrome Spotlight -->
+          <div class="chrome-surface rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div id="w-panel-region-subtitle" class="text-xs font-extrabold text-slate-700">台北市區（西門／中山／信義）</div>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="w-panel-temp" class="font-mono text-4xl font-black text-slate-950 tracking-tight">--°C</span>
+                  <span id="w-panel-cond" class="text-sm font-black text-slate-800">--</span>
+                </div>
+                <div id="w-panel-apparent" class="font-mono text-xs font-bold text-slate-700 mt-0.5">體感溫度 --°C</div>
+              </div>
+              <div id="w-panel-emoji" class="text-5xl leading-none select-none">⛅</div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-900/15 text-center">
+              <div class="bg-slate-900/10 rounded-xl py-2 px-1.5">
+                <div class="text-[10px] font-bold text-slate-700">降雨機率</div>
+                <div id="w-panel-rain" class="font-mono text-xs font-black text-slate-950 mt-0.5">☔ --%</div>
+              </div>
+              <div class="bg-slate-900/10 rounded-xl py-2 px-1.5">
+                <div class="text-[10px] font-bold text-slate-700">相對濕度</div>
+                <div id="w-panel-humidity" class="font-mono text-xs font-black text-slate-950 mt-0.5">💧 --%</div>
+              </div>
+              <div class="bg-slate-900/10 rounded-xl py-2 px-1.5">
+                <div class="text-[10px] font-bold text-slate-700">風速</div>
+                <div id="w-panel-wind" class="font-mono text-xs font-black text-slate-950 mt-0.5">🌬️ -- km/h</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cantonese Outfit & Rain Backup Advice -->
+          <div class="metal-card rounded-2xl p-3.5 flex items-start gap-2.5 border-[#d9ff00]/40">
+            <span class="text-xl leading-none mt-0.5">🎒</span>
+            <div class="space-y-1">
+              <div class="text-xs font-black text-[#d9ff00]">廣東話穿搭 & 雨天備案建議</div>
+              <p id="w-panel-advice" class="text-xs text-slate-200 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- 5-Day Forecast -->
+          <div class="metal-card rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-black text-white">📅 未來 5 日預報</h4>
+              <span class="font-mono text-[10px] text-slate-400">ASIA/TAIPEI</span>
+            </div>
+            <div id="w-panel-forecast-list" class="divide-y divide-white/10"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    const STORAGE_KEY = 'taipei_go_acid_chrome_v2';
+    const WEATHER_STORAGE_KEY = 'taipei_go_weather_cache_v2';
+
+    /**
+     * 4 Taipei Travel Micro-Climates (Open-Meteo Live API + Offline LocalStorage Cache)
+     */
+    const WEATHER_REGIONS = {
+      city: {
+        id: 'city',
+        shortName: '台北市區',
+        fullName: '台北市區（西門／中山／信義）',
+        lat: 25.042,
+        lng: 121.532,
+        fallback: { temp: 22, apparent: 23, humidity: 72, wind: 11, code: 2, rainProb: 20 }
+      },
+      jiufen: {
+        id: 'jiufen',
+        shortName: '九份／十分',
+        fullName: '九份／十分（瑞芳平溪山城）',
+        lat: 25.109,
+        lng: 121.845,
+        fallback: { temp: 18, apparent: 17, humidity: 86, wind: 19, code: 61, rainProb: 65 }
+      },
+      beitou: {
+        id: 'beitou',
+        shortName: '北投／陽明山',
+        fullName: '北投／陽明山（溫泉國家公園）',
+        lat: 25.156,
+        lng: 121.547,
+        fallback: { temp: 17, apparent: 16, humidity: 80, wind: 15, code: 3, rainProb: 35 }
+      },
+      tamsui: {
+        id: 'tamsui',
+        shortName: '淡水／八里',
+        fullName: '淡水／八里（河岸漁人碼頭）',
+        lat: 25.168,
+        lng: 121.444,
+        fallback: { temp: 19, apparent: 18, humidity: 76, wind: 21, code: 1, rainProb: 25 }
+      }
+    };
+
+    /**
+     * 18 Real Taipei Districts & Landmarks with Accurate Lat/Lng, MRT Station & Address Info
+     */
+    const TAIPEI_ZONES = {
+      ximen:        { id: 'ximen',        name: '西門町商圈',       lat: 25.0421, lng: 121.5081, mrt: 'BL/G 西門站 6號出口',     address: '台北市萬華區成都路／漢中街（西門站6號出口）', weatherRegion: 'city' },
+      main_stn:     { id: 'main_stn',     name: '台北車站／京站',   lat: 25.0478, lng: 121.5170, mrt: 'R/BL 台北車站 M1出口',    address: '台北市中正區北平西路3號（台北車站）',         weatherRegion: 'city' },
+      zhongshan:    { id: 'zhongshan',    name: '中山赤峰街',       lat: 25.0527, lng: 121.5204, mrt: 'R/G 中山站 4號出口',      address: '台北市大同區赤峰街／南京西路（中山站4號出口）', weatherRegion: 'city' },
+      dadaocheng:   { id: 'dadaocheng',   name: '大稻埕／迪化街',   lat: 25.0558, lng: 121.5097, mrt: 'G 北門站 3號出口',        address: '台北市大同區迪化街一段／大稻埕碼頭5號水門',   weatherRegion: 'city' },
+      ningxia:      { id: 'ningxia',      name: '寧夏夜市',         lat: 25.0557, lng: 121.5157, mrt: 'R 雙連站 1號出口',        address: '台北市大同區寧夏路（民生西路至南京西路段）',   weatherRegion: 'city' },
+      cksmh:        { id: 'cksmh',        name: '善導寺／中正紀念堂',lat: 25.0442, lng: 121.5248, mrt: 'BL 善導寺站 5號出口',     address: '台北市中正區忠孝東路一段108號（華山市場）',   weatherRegion: 'city' },
+      huashan:      { id: 'huashan',      name: '華山1914文創園區', lat: 25.0441, lng: 121.5294, mrt: 'BL/O 忠孝新生站 1號出口', address: '台北市中正區八德路一段1號（華山1914）',       weatherRegion: 'city' },
+      yongkang:     { id: 'yongkang',     name: '永康街／東門',     lat: 25.0339, lng: 121.5287, mrt: 'R/O 東門站 5號出口',      address: '台北市大安區永康街（東門站5號出口）',         weatherRegion: 'city' },
+      daan_zhongxiao:{ id: 'daan_zhongxiao',name: '忠孝敦化／東區', lat: 25.0416, lng: 121.5505, mrt: 'BL 忠孝敦化站 2號出口',   address: '台北市大安區忠孝東路四段東區商圈',           weatherRegion: 'city' },
+      taipei101:    { id: 'taipei101',    name: '信義101／象山',    lat: 25.0339, lng: 121.5645, mrt: 'R 台北101/世貿站 4號出口',address: '台北市信義區市府路45號（台北101）',           weatherRegion: 'city' },
+      songshan_scc: { id: 'songshan_scc', name: '松山文創園區',     lat: 25.0439, lng: 121.5606, mrt: 'BL 國父紀念館站 5號出口', address: '台北市信義區光復南路133號（松菸）',           weatherRegion: 'city' },
+      raohe:        { id: 'raohe',        name: '饒河街觀光夜市',   lat: 25.0509, lng: 121.5775, mrt: 'G 松山站 5號出口',        address: '台北市松山區饒河街（松山站5號出口牌坊）',     weatherRegion: 'city' },
+      shilin:       { id: 'shilin',       name: '士林夜市(劍潭站)', lat: 25.0878, lng: 121.5245, mrt: 'R 劍潭站 1號出口',        address: '台北市士林區基河路101號（劍潭站1號出口）',    weatherRegion: 'city' },
+      longshan:     { id: 'longshan',     name: '萬華龍山寺',       lat: 25.0372, lng: 121.4999, mrt: 'BL 龍山寺站 1號出口',     address: '台北市萬華區廣州街211號（艋舺龍山寺）',       weatherRegion: 'city' },
+      gongguan:     { id: 'gongguan',     name: '公館／臨江通化',   lat: 25.0149, lng: 121.5343, mrt: 'G 公館站 4號出口',        address: '台北市中正區羅斯福路四段公館夜市',           weatherRegion: 'city' },
+      beitou:       { id: 'beitou',       name: '北投溫泉／陽明山', lat: 25.1369, lng: 121.5063, mrt: 'R 新北投站 1號出口',      address: '台北市北投區中山路2號（新北投溫泉區）',       weatherRegion: 'beitou' },
+      tamsui:       { id: 'tamsui',       name: '淡水老街／漁人碼頭',lat: 25.1678, lng: 121.4455, mrt: 'R 淡水站 1號出口',        address: '新北市淡水區中正路（淡水老街河岸）',         weatherRegion: 'tamsui' },
+      jiufen:       { id: 'jiufen',       name: '九份／十分山城',   lat: 25.1099, lng: 121.8452, mrt: '台鐵瑞芳站／965號直達客運',address: '新北市瑞芳區基山街（九份老街舊道口）',       weatherRegion: 'jiufen' }
+    };
+
+    const FOOD_HUBS = [
+      { id: '寧夏夜市', zoneId: 'ningxia' },
+      { id: '饒河夜市', zoneId: 'raohe' },
+      { id: '士林夜市', zoneId: 'shilin' },
+      { id: '西門町',   zoneId: 'ximen' },
+      { id: '永康街',   zoneId: 'yongkang' },
+      { id: '大稻埕／迪化街', zoneId: 'dadaocheng' },
+      { id: '中山赤峰街', zoneId: 'zhongshan' }
+    ];
+
+    /**
+     * Rich Default 3-Day Taipei Demo Data
+     */
+    function getDefaultState() {
+      return {
+        hotelZoneId: 'ximen',
+        driverCard: {
+          hotelName: '西門町意舍酒店 (amba Taipei Ximending)',
+          hotelAddress: '台北市萬華區武昌街二段77號（近西門站6號出口）'
+        },
+        selectedDayIndex: 0,
+        days: [
+          {
+            id: 'day-1',
+            label: 'DAY 01',
+            stops: [
+              { id: 's1', time: '09:30', title: '阜杭豆漿（華山市場 2 樓）', zoneId: 'cksmh', category: '🍜 人氣美食', notes: '善導寺站 5號出口即達；必點厚燒餅夾蔥蛋＋鹹豆漿', done: true },
+              { id: 's2', time: '11:30', title: '華山 1914 文創園區睇展 & 選物店', zoneId: 'huashan', category: '📸 景點打卡', notes: '由善導寺行過去約 8 分鐘；紅磚區超好影 Y2K 穿搭相', done: false },
+              { id: 's3', time: '14:30', title: '中山赤峰街古著選物 & 咖啡店巡禮', zoneId: 'zhongshan', category: '🛍️ 行街買嘢', notes: '中山站 4號出口線形公園；PAR STORE、古著店集中地', done: false },
+              { id: 's4', time: '17:00', title: '大稻埕迪化街 & 5號水門貨櫃市集睇日落', zoneId: 'dadaocheng', category: '📸 景點打卡', notes: '北門站 3號出口行 8 分鐘；黃昏喺河岸飲嘢吹風超 Chill', done: false },
+              { id: 's5', time: '19:30', title: '寧夏夜市米芝蓮必比登掃街', zoneId: 'ningxia', category: '🍢 夜市掃街', notes: '雙連站 1號出口；必食劉芋仔蛋黃芋餅、圓環邊蚵仔煎', done: false }
+            ]
+          },
+          {
+            id: 'day-2',
+            label: 'DAY 02',
+            stops: [
+              { id: 's6', time: '10:30', title: '九份老街阿妹茶樓 & 十分放天燈', zoneId: 'jiufen', category: '📸 景點打卡', notes: '西門站搭 965 客運直達九份；山區易微雨記得睇實上方天氣', done: false },
+              { id: 's7', time: '16:30', title: '松山文創園區（松菸誠品）', zoneId: 'songshan_scc', category: '☕ 文青咖啡', notes: '國父紀念館站 5號出口；好逛台灣設計師品牌', done: false },
+              { id: 's8', time: '18:30', title: '饒河街觀光夜市狂掃小食', zoneId: 'raohe', category: '🍢 夜市掃街', notes: '松山站 5號出口牌坊正下方排福州世祖胡椒餅！', done: false },
+              { id: 's9', time: '21:00', title: '台北 101 & 信義商圈夜生活', zoneId: 'taipei101', category: '📸 景點打卡', notes: '台北101/世貿站 4號出口；信義區空橋夜景同 Bar Hopping', done: false }
+            ]
+          },
+          {
+            id: 'day-3',
+            label: 'DAY 03',
+            stops: [
+              { id: 's10', time: '10:30', title: '北投地熱谷 & 日式溫泉泡湯', zoneId: 'beitou', category: '♨️ 溫泉放鬆', notes: '新北投站出閘行 6 分鐘；浸完溫泉飲返支牛奶', done: false },
+              { id: 's11', time: '14:30', title: '淡水老街阿給 & 漁人碼頭海風日落', zoneId: 'tamsui', category: '📸 景點打卡', notes: '淡水站 1號出口；海邊大風體感涼 2 度記得帶風褸', done: false },
+              { id: 's12', time: '18:30', title: '士林夜市大雞排（劍潭站落車）', zoneId: 'shilin', category: '🍢 夜市掃街', notes: '回程紅線順路喺劍潭站 1號出口落車，唔好去錯士林站！', done: false },
+              { id: 's13', time: '21:00', title: '西門町阿宗麵線 & 唐吉訶德買手信', zoneId: 'ximen', category: '🛍️ 行街買嘢', notes: '西門站 6號出口；買埋快車肉乾、佳德鳳梨酥返酒店執喼', done: false }
+            ]
+          }
+        ],
+        foods: [
+          { id: 'f1', name: '劉芋仔蛋黃芋餅', hub: '寧夏夜市', zoneId: 'ningxia', exit: '雙連站 1號出口行 8 分鐘（攤位 091）', price: 70, tip: '米芝蓮必比登推介，流心鹹蛋黃配肉鬆芋泥超香口', eaten: false, fav: true },
+          { id: 'f2', name: '福州世祖胡椒餅', hub: '饒河夜市', zoneId: 'raohe', exit: '松山站 5號出口（夜市牌坊正下方第一檔）', price: 65, tip: '炭爐貼爐烤脆皮爆肉汁，咬開小心熱辣辣燙嘴！', eaten: false, fav: true },
+          { id: 'f3', name: '阿宗麵線', hub: '西門町', zoneId: 'ximen', exit: '西門站 6號出口行 3 分鐘（峨眉街8-1號）', price: 65, tip: '必加蒜泥、烏醋同招牌辣醬，企喺街頭捧住食最地道', eaten: true, fav: true },
+          { id: 'f4', name: '天津蔥抓餅 ＋ 永康牛肉麵', hub: '永康街', zoneId: 'yongkang', exit: '東門站 5號出口行 4 分鐘（永康街6巷口）', price: 320, tip: '蔥抓餅必叫「九層塔加蛋」；紅燒半筋半肉麵超濃郁', eaten: false, fav: true },
+          { id: 'f5', name: '圓環邊蚵仔煎', hub: '寧夏夜市', zoneId: 'ningxia', exit: '雙連站 1號出口（寧夏路46號店面）', price: 95, tip: '台南直送肥美鮮蚵，粉漿煎到微脆配甜辣米醬', eaten: false, fav: false },
+          { id: 'f6', name: '豪大大雞排 ／ 家鄉碳烤雞排', hub: '士林夜市', zoneId: 'shilin', exit: '劍潭站 1號出口過馬路基河路入口', price: 100, tip: '塊雞排大過塊面，碳烤雞排先炸後掃秘製甜醬超正', eaten: false, fav: false },
+          { id: 'f7', name: '滋生堂現包草莓大福 & 林合發油飯', hub: '大稻埕／迪化街', zoneId: 'dadaocheng', exit: '北門站 3號出口行 9 分鐘（迪化街一段）', price: 180, tip: '紅豆泥配超大粒新鮮士多啤梨，行迪化街必搶手信', eaten: false, fav: true },
+          { id: 'f8', name: '赤峰街卜卜商店 ／ 面線町海陸麵線', hub: '中山赤峰街', zoneId: 'zhongshan', exit: '中山站 4號出口行 4 分鐘（赤峰街49巷）', price: 160, tip: '成條小卷同鮮蚵鋪滿碗麵線，打卡一流', eaten: false, fav: false }
+        ],
+        exchangeRate: 4.15,
+        friends: ['我', '阿明', 'Chloe', 'Karson'],
+        expenses: [
+          { id: 'e1', title: '桃園機場包車直達西門町酒店', amount: 1300, currency: 'TWD', payer: '我', splitters: ['我', '阿明', 'Chloe', 'Karson'], category: '🚕 交通捷運', time: 'DAY 01' },
+          { id: 'e2', title: '阜杭豆漿厚餅鹹豆漿 4人早餐', amount: 480, currency: 'TWD', payer: '阿明', splitters: ['我', '阿明', 'Chloe', 'Karson'], category: '🍢 夜市飲食', time: 'DAY 01' },
+          { id: 'e3', title: '中山赤峰街手搖飲 & 甜品', amount: 540, currency: 'TWD', payer: 'Chloe', splitters: ['我', 'Chloe', 'Karson'], category: '🍢 夜市飲食', time: 'DAY 01' }
+        ]
+      };
+    }
+
+    // ==================== GLOBAL MUTABLE APP STATE ====================
+    let state = loadState();
+    let weatherState = loadWeatherCache();
+    let selectedWeatherRegion = weatherState.selectedRegion || 'city';
+    let isFetchingWeather = false;
+
+    let activeTab = 'itinerary';
+    let mapMode = navigator.onLine ? 'online' : 'offline'; // 'online' | 'offline'
+    let showFoodPinsOnMap = true;
+    let selectedNavTarget = null; // { type: 'stop'|'food'|'hotel', id, title, zoneId, time, notes }
+    let userGpsCoord = null; // { lat, lng, isSimulated }
+
+    // Leaflet references
+    let leafletMap = null;
+    let leafletLayerGroup = null;
+    let leafletInitialized = false;
+
+    // Offline Radar pan/zoom transform state
+    let radarScale = 1;
+    let radarTx = 0;
+    let radarTy = 0;
+    let isDraggingRadar = false;
+    let dragStartPt = { x: 0, y: 0 };
+
+    // Food & Expense filters
+    let foodHubFilter = 'ALL';
+    let foodStatusFilter = 'ALL'; // ALL | TODO | FAV
+    let currentExpenseCurrency = 'TWD';
+    let selectedSplitters = [...state.friends];
+    let pendingFoodToSchedule = null;
+    let toastTimer = null;
+
+    // ==================== STORAGE & UTILITIES ====================
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.days) && Array.isArray(parsed.foods) && Array.isArray(parsed.friends)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('讀取離線狀態失敗，使用預設資料', e);
+      }
+      return getDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('儲存失敗', e);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeJs(str) {
+      return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 3100);
+    }
+
+    function openModal(id) {
+      if (id === 'sync-modal') {
+        document.getElementById('sync-json-textarea').value = encodeStateToBase64();
+      }
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || '✦ 已複製到剪貼簿！');
+      } catch (e) {
+        showToast('複製失敗，請手動全選複製');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // Haversine Distance (km)
+    function calcDistanceKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // 8-Wind Cantonese Compass Bearing
+    function calcCompassDirection(lat1, lng1, lat2, lng2) {
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const rLat1 = lat1 * Math.PI / 180;
+      const rLat2 = lat2 * Math.PI / 180;
+      const y = Math.sin(dLng) * Math.cos(rLat2);
+      const x = Math.cos(rLat1) * Math.sin(rLat2) - Math.sin(rLat1) * Math.cos(rLat2) * Math.cos(dLng);
+      let brng = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+      const dirs = ['正北', '東北偏北', '東北', '東北偏東', '正東', '東南偏東', '東南', '東南偏南', '正南', '西南偏南', '西南', '西南偏西', '正西', '西北偏西', '西北', '西北偏北'];
+      return dirs[Math.round(brng / 22.5) % 16];
+    }
+
+    // Realistic Transit Mode & Duration Estimator from Haversine Distance
+    function estimateTransitInfo(km) {
+      if (km < 0.75) {
+        const walkMin = Math.max(2, Math.round((km / 0.075)));
+        return { icon: '🚶', mode: '步行直達', mins: walkMin, text: `步行約 ${walkMin} 分鐘 · ${(km * 1000).toFixed(0)}m` };
+      } else if (km < 11) {
+        const mrtMin = Math.max(7, Math.round(km * 2.8 + 5));
+        return { icon: '🚇', mode: '捷運', mins: mrtMin, text: `捷運約 ${mrtMin} 分鐘 · ${km.toFixed(1)} km` };
+      } else {
+        const railMin = Math.max(28, Math.round(km * 1.65 + 12));
+        return { icon: '🚌', mode: '客運/台鐵', mins: railMin, text: `客運／台鐵約 ${railMin} 分鐘 · ${km.toFixed(1)} km` };
+      }
+    }
+
+    function updateNetworkBadge() {
+      const dot = document.getElementById('network-dot');
+      const label = document.getElementById('network-label');
+      if (navigator.onLine) {
+        dot.className = 'w-2 h-2 rounded-full bg-[#d9ff00]';
+        label.textContent = 'SYNC // 離線就緒';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-[#00f0ff] animate-pulse';
+        label.textContent = 'OFFLINE MODE';
+        if (mapMode === 'online') {
+          mapMode = 'offline';
+          if (activeTab === 'map') renderMapTab();
+        }
+      }
+    }
+    window.addEventListener('online', () => { updateNetworkBadge(); refreshAllWeather(false); });
+    window.addEventListener('offline', updateNetworkBadge);
+
+    // ==================== NAVIGATION & HERO BENTO DASHBOARD ====================
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const tabs = ['itinerary', 'map', 'food', 'expenses', 'toolkit'];
+      tabs.forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          btn.className = 'min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 chrome-surface border-[1.5px] !border-[#d9ff00] shadow-[0_0_15px_rgba(217,255,0,0.3)] transition';
+        } else {
+          sec.classList.add('hidden');
+          btn.className = 'min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-white transition';
+        }
+      });
+
+      // Show Hero Bento prominently on Itinerary (Home), hide on Map to maximize map screen real estate
+      const hero = document.getElementById('hero-bento');
+      if (tabName === 'itinerary') {
+        hero.classList.remove('hidden');
+      } else {
+        hero.classList.add('hidden');
+      }
+
+      document.getElementById('main-scroll').scrollTop = 0;
+      renderAll();
+
+      if (tabName === 'map') {
+        setTimeout(() => {
+          if (mapMode === 'online') initOrRefreshLeaflet();
+          else renderOfflineRadar();
+        }, 60);
+      }
+    }
+
+    // Find Next Unfinished Stop across Selected Day (or upcoming days)
+    function findNextStopInfo() {
+      const currDay = state.days[state.selectedDayIndex];
+      if (currDay) {
+        const idx = currDay.stops.findIndex(s => !s.done);
+        if (idx !== -1) {
+          return { dayIndex: state.selectedDayIndex, dayLabel: currDay.label, stopIndex: idx, stop: currDay.stops[idx] };
+        }
+      }
+      for (let d = 0; d < state.days.length; d++) {
+        const sIdx = state.days[d].stops.findIndex(s => !s.done);
+        if (sIdx !== -1) {
+          return { dayIndex: d, dayLabel: state.days[d].label, stopIndex: sIdx, stop: state.days[d].stops[sIdx] };
+        }
+      }
+      return null;
+    }
+
+    function renderHeroDashboard() {
+      // 1. Weather Card
+      const regMeta = WEATHER_REGIONS[selectedWeatherRegion] || WEATHER_REGIONS.city;
+      const wData = weatherState.regions[regMeta.id] || buildSeasonalFallbackForecast(regMeta.fallback);
+      const wInfo = decodeWmoWeather(wData.code);
+      document.getElementById('hero-weather-zone').textContent = regMeta.shortName;
+      document.getElementById('hero-weather-temp').textContent = `${Math.round(wData.temp)}°C`;
+      document.getElementById('hero-weather-rain').textContent = `☔${wData.rainProb}%`;
+      document.getElementById('hero-weather-desc').textContent = `${wInfo.text} · 體感 ${Math.round(wData.apparent)}°C`;
+      document.getElementById('hero-weather-icon').textContent = wInfo.emoji;
+
+      // 2. Total Spend Card
+      const { totalHkd, totalTwd } = calculateSettlements();
+      const avgHkd = state.friends.length > 0 ? totalHkd / state.friends.length : 0;
+      document.getElementById('hero-total-hkd').textContent = `HK$ ${Math.round(totalHkd).toLocaleString()}`;
+      document.getElementById('hero-total-twd').textContent = `NT$ ${Math.round(totalTwd).toLocaleString()}`;
+      document.getElementById('hero-avg-hkd').textContent = `人均 HK$ ${avgHkd.toFixed(0)}`;
+
+      // 3. Next Stop Card
+      const next = findNextStopInfo();
+      const doneBtn = document.getElementById('hero-mark-done-btn');
+      const navBtn = document.getElementById('hero-nav-btn');
+
+      if (!next) {
+        document.getElementById('hero-next-day-time').textContent = 'ALL DONE ✦';
+        document.getElementById('hero-next-title').textContent = '🎉 所有行程景點已去齊！';
+        document.getElementById('hero-next-meta').textContent = '可以新增行程或者去夜市清單搵宵夜食';
+        doneBtn.classList.add('hidden');
+        navBtn.onclick = () => switchTab('map');
+      } else {
+        const zone = TAIPEI_ZONES[next.stop.zoneId] || TAIPEI_ZONES.ximen;
+        document.getElementById('hero-next-day-time').textContent = `${next.dayLabel} · ${next.stop.time || '--:--'}`;
+        document.getElementById('hero-next-title').textContent = next.stop.title;
+        document.getElementById('hero-next-meta').textContent = `🚇 ${zone.mrt} · ${zone.name}`;
+        doneBtn.classList.remove('hidden');
+        navBtn.onclick = () => jumpToMapForStop(next.dayIndex, next.stopIndex);
+      }
+    }
+
+    function completeNextStopFromHero() {
+      const next = findNextStopInfo();
+      if (!next) return;
+      next.stop.done = true;
+      saveState();
+      renderAll();
+      const upcoming = findNextStopInfo();
+      showToast(upcoming ? `✓ 已完成！下一站更新為：${upcoming.stop.title}` : '🎉 恭喜完成晒所有行程點！');
+    }
+
+    function navigateNextStopFromHero() {
+      const next = findNextStopInfo();
+      if (!next) {
+        switchTab('map');
+        return;
+      }
+      jumpToMapForStop(next.dayIndex, next.stopIndex);
+    }
+
+    // ==================== LIVE WEATHER + OFFLINE CACHE ====================
+
+    function buildSeasonalFallbackForecast(base) {
+      const today = new Date();
+      const offsets = [
+        { dMax: 2, dMin: -2, code: base.code, rain: base.rainProb },
+        { dMax: 3, dMin: -1, code: 2, rain: Math.max(15, base.rainProb - 10) },
+        { dMax: 1, dMin: -3, code: 61, rain: Math.min(80, base.rainProb + 20) },
+        { dMax: 2, dMin: -2, code: 1, rain: 20 },
+        { dMax: 3, dMin: -1, code: 0, rain: 15 }
+      ];
+      const daily = offsets.map((o, i) => {
+        const dt = new Date(today);
+        dt.setDate(today.getDate() + i);
+        return {
+          date: dt.toISOString().slice(0, 10),
+          maxTemp: base.temp + o.dMax,
+          minTemp: base.temp + o.dMin,
+          code: o.code,
+          rainProb: o.rain
+        };
+      });
+      return { ...base, daily };
+    }
+
+    function loadWeatherCache() {
+      try {
+        const raw = localStorage.getItem(WEATHER_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.regions) return parsed;
+        }
+      } catch (e) {}
+      const regions = {};
+      Object.values(WEATHER_REGIONS).forEach(r => {
+        regions[r.id] = buildSeasonalFallbackForecast(r.fallback);
+      });
+      return { selectedRegion: 'city', updatedAt: null, isLiveCached: false, regions };
+    }
+
+    function saveWeatherCache() {
+      try {
+        weatherState.selectedRegion = selectedWeatherRegion;
+        localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(weatherState));
+      } catch (e) {}
+    }
+
+    function decodeWmoWeather(code) {
+      const c = Number(code);
+      if (c === 0) return { emoji: '☀️', text: '天晴陽光' };
+      if (c === 1) return { emoji: '🌤️', text: '大致天晴' };
+      if (c === 2) return { emoji: '⛅', text: '間中有雲' };
+      if (c === 3) return { emoji: '☁️', text: '多雲陰天' };
+      if (c === 45 || c === 48) return { emoji: '🌫️', text: '山霧微涼' };
+      if (c >= 51 && c <= 57) return { emoji: '🌦️', text: '毛毛細雨' };
+      if (c === 61 || c === 80) return { emoji: '🌦️', text: '短暫陣雨' };
+      if (c === 63 || c === 81) return { emoji: '🌧️', text: '間中有雨' };
+      if (c >= 65) return { emoji: '⛈️', text: '雷雨滂沱' };
+      return { emoji: '⛅', text: '多雲短暫陽光' };
+    }
+
+    function getCantoneseWeatherAdvice(regionId, data) {
+      const tips = [];
+      if (data.temp <= 15) tips.push('台北偏凍！記得著厚外套／羽絨，夜晚行夜市會再涼幾度。');
+      else if (data.temp <= 21) tips.push('清涼舒服，最啱「洋蔥式穿搭」（短袖或薄長袖配防風銀灰外套）。');
+      else if (data.temp <= 27) tips.push('溫暖舒適，著短袖帶件薄恤衫擋捷運冷氣就夠晒。');
+      else tips.push('今日偏熱，記得著透氣短袖同買杯手搖飲消暑！');
+
+      if (data.rainProb >= 55) {
+        tips.push('☔ 落雨機率高！必袋縮骨遮；若大雨可改逛「中山誠品地下書街、台北車站京站、華山室內展或信義百貨空橋」。');
+      } else if (data.rainProb >= 30) {
+        tips.push('🌦️ 有機會微雨，袋把輕便縮骨遮最穩陣。');
+      }
+
+      if (regionId === 'jiufen') tips.push('⛰️ 九份／十分山城比市區凍 3°C 且石階易濕滑，記得著防滑波鞋！');
+      else if (regionId === 'beitou') tips.push('♨️ 陽明山及北投風大降溫快，浸完溫泉出嚟記得即刻著外套。');
+      else if (regionId === 'tamsui') tips.push('🌊 淡水河岸海風勁，黃昏睇日落體感會涼一截。');
+      return tips.join(' ');
+    }
+
+    async function fetchRegionWeather(region) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${region.lat}&longitude=${region.lng}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=5`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const cur = json.current;
+      const d = json.daily;
+      const daily = (d.time || []).map((dateStr, idx) => ({
+        date: dateStr,
+        maxTemp: Math.round(d.temperature_2m_max[idx]),
+        minTemp: Math.round(d.temperature_2m_min[idx]),
+        code: d.weather_code[idx],
+        rainProb: d.precipitation_probability_max?.[idx] ?? 0
+      }));
+      return {
+        temp: Math.round(cur.temperature_2m * 10) / 10,
+        apparent: Math.round(cur.apparent_temperature * 10) / 10,
+        humidity: Math.round(cur.relative_humidity_2m),
+        wind: Math.round(cur.wind_speed_10m),
+        code: cur.weather_code,
+        rainProb: daily[0]?.rainProb ?? 0,
+        daily
+      };
+    }
+
+    async function refreshAllWeather(manual = false) {
+      if (isFetchingWeather) return;
+      if (!navigator.onLine) {
+        renderWeatherUI();
+        if (manual) showToast(weatherState.isLiveCached ? `📡 離線中，顯示快取天氣（${weatherState.updatedAt}）` : '📡 離線中，顯示台北季節參考天氣');
+        return;
+      }
+      isFetchingWeather = true;
+      const btn = document.getElementById('modal-weather-refresh-btn');
+      if (btn) btn.textContent = '更新中...';
+      try {
+        const list = Object.values(WEATHER_REGIONS);
+        const results = await Promise.all(list.map(r => fetchRegionWeather(r)));
+        list.forEach((r, i) => { weatherState.regions[r.id] = results[i]; });
+        weatherState.updatedAt = new Date().toLocaleString('zh-HK', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+        weatherState.isLiveCached = true;
+        saveWeatherCache();
+        renderWeatherUI();
+        renderHeroDashboard();
+        if (activeTab === 'itinerary') renderItinerary();
+        if (manual) showToast('✺ 已同步台北 4 大分區即時天氣並存入離線快取！');
+      } catch (e) {
+        renderWeatherUI();
+        if (manual) showToast('暫未能連線氣象站，已顯示離線快取數據');
+      } finally {
+        isFetchingWeather = false;
+        if (btn) btn.innerHTML = '<span>🔄</span> 更新';
+      }
+    }
+
+    function openWeatherPanel(regionId) {
+      if (regionId && WEATHER_REGIONS[regionId]) {
+        selectedWeatherRegion = regionId;
+        saveWeatherCache();
+      }
+      renderWeatherUI();
+      openModal('weather-modal');
+    }
+
+    function selectWeatherRegion(regionId) {
+      selectedWeatherRegion = regionId;
+      saveWeatherCache();
+      renderWeatherUI();
+      renderHeroDashboard();
+    }
+
+    function formatForecastDayLabel(dateStr, idx) {
+      if (idx === 0) return '今日';
+      if (idx === 1) return '聽日';
+      const parts = dateStr.split('-');
+      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const wk = ['日', '一', '二', '三', '四', '五', '六'][dt.getDay()];
+      return `${Number(parts[1])}/${Number(parts[2])} (週${wk})`;
+    }
+
+    function renderWeatherUI() {
+      const regMeta = WEATHER_REGIONS[selectedWeatherRegion] || WEATHER_REGIONS.city;
+      const wData = weatherState.regions[regMeta.id] || buildSeasonalFallbackForecast(regMeta.fallback);
+      const wInfo = decodeWmoWeather(wData.code);
+
+      const cacheEl = document.getElementById('weather-cache-status');
+      if (cacheEl) {
+        cacheEl.textContent = weatherState.isLiveCached
+          ? (navigator.onLine ? `✅ 即時氣象已快取（更新：${weatherState.updatedAt}）` : `📡 離線快取模式（上次更新：${weatherState.updatedAt}）`)
+          : '📦 離線季節參考模式（連網將自動快取即時天氣）';
+      }
+
+      document.getElementById('weather-region-tabs').innerHTML = Object.values(WEATHER_REGIONS).map(r => {
+        const rd = weatherState.regions[r.id] || buildSeasonalFallbackForecast(r.fallback);
+        const ri = decodeWmoWeather(rd.code);
+        const active = r.id === selectedWeatherRegion;
+        return `
+          <button onclick="selectWeatherRegion('${r.id}')" class="min-h-[52px] p-2.5 rounded-2xl text-left transition flex items-center justify-between ${
+            active ? 'metal-card-active text-white' : 'metal-card text-slate-300'
+          }">
+            <div class="min-w-0">
+              <div class="text-xs font-black truncate ${active ? 'text-[#d9ff00]' : 'text-white'}">${r.shortName}</div>
+              <div class="font-mono text-[10px] text-slate-400">☔ ${rd.rainProb}%</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-lg">${ri.emoji}</span>
+              <span class="font-mono text-xs font-extrabold">${Math.round(rd.temp)}°</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('w-panel-region-subtitle').textContent = regMeta.fullName;
+      document.getElementById('w-panel-temp').textContent = `${wData.temp}°C`;
+      document.getElementById('w-panel-cond').textContent = wInfo.text;
+      document.getElementById('w-panel-apparent').textContent = `體感溫度 ${wData.apparent}°C`;
+      document.getElementById('w-panel-emoji').textContent = wInfo.emoji;
+      document.getElementById('w-panel-rain').textContent = `☔ ${wData.rainProb}%`;
+      document.getElementById('w-panel-humidity').textContent = `💧 ${wData.humidity}%`;
+      document.getElementById('w-panel-wind').textContent = `🌬️ ${wData.wind} km/h`;
+      document.getElementById('w-panel-advice').textContent = getCantoneseWeatherAdvice(regMeta.id, wData);
+
+      document.getElementById('w-panel-forecast-list').innerHTML = (wData.daily || []).map((d, idx) => {
+        const di = decodeWmoWeather(d.code);
+        return `
+          <div class="py-2.5 flex items-center justify-between text-xs">
+            <span class="w-24 font-bold text-slate-200">${formatForecastDayLabel(d.date, idx)}</span>
+            <span class="flex items-center gap-1.5 font-semibold text-slate-300">
+              <span>${di.emoji}</span><span>${di.text}</span>
+            </span>
+            <span class="font-mono text-[11px] font-bold text-[#00f0ff]">☔ ${d.rainProb}%</span>
+            <span class="font-mono font-extrabold text-white w-20 text-right">${d.minTemp}° / <span class="text-[#d9ff00]">${d.maxTemp}°</span></span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== TAB 1: VERTICAL CHROME TIMELINE & ROUTE OPTIMIZER ====================
+
+    function populateZoneSelects() {
+      const opts = Object.values(TAIPEI_ZONES).map(z => `<option value="${z.id}">${z.name}（${z.mrt.split(' ')[1] || z.mrt}）</option>`).join('');
+      document.getElementById('hotel-zone-select').innerHTML = opts;
+      document.getElementById('stop-zone-input').innerHTML = opts;
+      document.getElementById('hotel-zone-select').value = state.hotelZoneId || 'ximen';
+      document.getElementById('food-hub-input').innerHTML = FOOD_HUBS.map(h => `<option value="${h.id}">${h.id}</option>`).join('');
+    }
+
+    function updateHotelZone(zoneId) {
+      state.hotelZoneId = zoneId;
+      saveState();
+      renderAll();
+      showToast(`🏨 已設定住宿起點為：${TAIPEI_ZONES[zoneId].name}`);
+    }
+
+    function renderItinerary() {
+      const hotelZone = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+      document.getElementById('itinerary-hotel-hint').textContent = `🏨 起點：${hotelZone.name} · 撳右掣自動排最短順路時間軸`;
+
+      if (state.selectedDayIndex >= state.days.length) {
+        state.selectedDayIndex = Math.max(0, state.days.length - 1);
+      }
+
+      // Day Selector Pills
+      const dayTabsEl = document.getElementById('day-tabs-container');
+      let pillsHtml = state.days.map((d, idx) => {
+        const active = idx === state.selectedDayIndex;
+        return `
+          <button onclick="selectDay(${idx})" class="shrink-0 min-h-[44px] px-4 py-2 rounded-xl font-mono text-xs font-extrabold transition ${
+            active
+              ? 'chrome-surface !border-[#d9ff00]'
+              : 'metal-card text-slate-300 hover:text-white'
+          }">
+            ${escapeHtml(d.label)} <span class="opacity-70">(${d.stops.length})</span>
+          </button>
+        `;
+      }).join('');
+      pillsHtml += `<button onclick="addNewDay()" class="shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl font-mono text-xs font-extrabold metal-card text-[#d9ff00] border-[#d9ff00]/40">＋加日數</button>`;
+      dayTabsEl.innerHTML = pillsHtml;
+
+      document.getElementById('delete-day-btn').classList.toggle('hidden', state.days.length <= 1);
+
+      const currentDay = state.days[state.selectedDayIndex];
+      const listEl = document.getElementById('itinerary-stops-list');
+
+      if (!currentDay || currentDay.stops.length === 0) {
+        document.getElementById('day-distance-badge').textContent = '0.0 KM';
+        listEl.innerHTML = `
+          <div class="metal-card rounded-2xl p-8 text-center space-y-2 border-dashed">
+            <div class="text-3xl">✦</div>
+            <div class="text-sm font-black text-white">呢日時間軸仲未有行程點</div>
+            <p class="text-xs text-slate-400">撳下面「新增時間軸行程點」或者由「夜市」將必食排入嚟！</p>
+          </div>`;
+        return;
+      }
+
+      // Compute Haversine distances & transit connectors along timeline
+      let totalKm = 0;
+      let prevCoord = hotelZone;
+      const legs = currentDay.stops.map(stop => {
+        const z = TAIPEI_ZONES[stop.zoneId] || TAIPEI_ZONES.main_stn;
+        const km = calcDistanceKm(prevCoord.lat, prevCoord.lng, z.lat, z.lng);
+        totalKm += km;
+        prevCoord = z;
+        return { km, transit: estimateTransitInfo(km) };
+      });
+      document.getElementById('day-distance-badge').textContent = `${totalKm.toFixed(1)} KM`;
+
+      const nextInfo = findNextStopInfo();
+
+      listEl.innerHTML = currentDay.stops.map((stop, idx) => {
+        const zone = TAIPEI_ZONES[stop.zoneId] || TAIPEI_ZONES.main_stn;
+        const leg = legs[idx];
+        const fromPrefix = idx === 0 ? `由${hotelZone.name}出發` : '距上一站';
+        const isNextSpotlight = nextInfo && nextInfo.dayIndex === state.selectedDayIndex && nextInfo.stopIndex === idx;
+
+        // Stop area live weather chip
+        const wRegKey = zone.weatherRegion || 'city';
+        const wMeta = WEATHER_REGIONS[wRegKey] || WEATHER_REGIONS.city;
+        const stopW = weatherState.regions[wRegKey] || buildSeasonalFallbackForecast(wMeta.fallback);
+        const stopWInfo = decodeWmoWeather(stopW.code);
+
+        return `
+          <div class="relative pl-6 pb-3">
+            <!-- Vertical Metallic Spine Line -->
+            <div class="absolute left-[10px] top-0 bottom-0 w-[2px] ${stop.done ? 'bg-slate-700' : 'bg-gradient-to-b from-[#d9ff00] via-slate-400 to-[#00f0ff]'}"></div>
+
+            <!-- Transit Connector Pill -->
+            <div class="mb-2 flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+              <span class="text-[#00f0ff]">◆</span>
+              <span>${leg.transit.icon} ${escapeHtml(fromPrefix)} · ${escapeHtml(leg.transit.text)}</span>
+            </div>
+
+            <!-- Spine Node Dot -->
+            <div class="absolute left-[3px] top-9 w-4 h-4 rounded-full border-2 ${
+              stop.done
+                ? 'bg-slate-700 border-slate-500'
+                : (isNextSpotlight ? 'bg-[#d9ff00] border-white shadow-[0_0_10px_#d9ff00]' : 'bg-slate-200 border-slate-900')
+            }"></div>
+
+            <!-- Timeline Stop Card -->
+            <div class="${isNextSpotlight ? 'metal-card-active' : 'metal-card'} ${stop.done ? 'opacity-60' : ''} rounded-2xl p-3.5 space-y-2.5 transition">
+              <!-- Top Row: Editable Time Badge + District + Weather Chip -->
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <label class="inline-flex items-center bg-[#d9ff00] text-black font-mono text-xs font-extrabold px-2 py-1 rounded-lg cursor-pointer" title="點擊直接改時間">
+                    <input type="time" value="${escapeHtml(stop.time || '12:00')}" onchange="updateStopTime(${idx}, this.value)" class="bg-transparent text-black font-mono text-xs font-extrabold focus:outline-none w-[64px] cursor-pointer" />
+                  </label>
+                  <span class="text-[11px] font-extrabold bg-white/10 text-white px-2 py-1 rounded-lg border border-white/10">${escapeHtml(zone.name)}</span>
+                  ${stop.category ? `<span class="text-[10px] font-bold text-slate-300 bg-black/40 px-2 py-1 rounded-lg">${escapeHtml(stop.category)}</span>` : ''}
+                </div>
+
+                <button onclick="openWeatherPanel('${wRegKey}')" class="font-mono text-[10px] font-bold bg-black/50 hover:bg-black text-[#00f0ff] border border-[#00f0ff]/30 px-2 py-1 rounded-lg flex items-center gap-1">
+                  <span>${stopWInfo.emoji}</span>
+                  <span>${Math.round(stopW.temp)}° ☔${stopW.rainProb}%</span>
+                </button>
+              </div>
+
+              <!-- Title & Notes -->
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <h4 class="text-base font-black ${stop.done ? 'line-through text-slate-400' : 'text-white'} leading-snug">
+                    <span class="font-mono text-xs text-slate-400 mr-1">#0${idx + 1}</span>${escapeHtml(stop.title)}
+                  </h4>
+                  ${isNextSpotlight ? `<span class="shrink-0 font-mono text-[10px] font-black bg-[#d9ff00] text-black px-2 py-0.5 rounded">NEXT</span>` : ''}
+                </div>
+                <p class="text-xs text-slate-300 mt-1 leading-relaxed">🚇 ${escapeHtml(zone.mrt)}${stop.notes ? ` · ${escapeHtml(stop.notes)}` : ''}</p>
+              </div>
+
+              <!-- Action Bar: Done Checkbox + Navigate + Reorder/Delete -->
+              <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <button onclick="toggleStopDone(${idx})" class="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                    stop.done
+                      ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40'
+                      : 'bg-white/10 hover:bg-white/15 text-white border border-white/15'
+                  }">
+                    ${stop.done ? '✓ 已去' : '○ 標記已去'}
+                  </button>
+                  <button onclick="jumpToMapForStop(${state.selectedDayIndex}, ${idx})" class="min-h-[38px] px-3 py-1.5 rounded-xl btn-chrome text-xs font-black flex items-center gap-1">
+                    <span>🧭</span> 導航
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-1">
+                  <button onclick="moveStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 disabled:opacity-25 text-xs font-bold text-slate-200">↑</button>
+                  <button onclick="moveStop(${idx}, 1)" ${idx === currentDay.stops.length - 1 ? 'disabled' : ''} class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 disabled:opacity-25 text-xs font-bold text-slate-200">↓</button>
+                  <button onclick="deleteStop(${idx})" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-rose-500/25 hover:text-rose-300 text-xs font-bold text-slate-400">✕</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectDay(idx) {
+      state.selectedDayIndex = idx;
+      selectedNavTarget = null;
+      saveState();
+      renderAll();
+      if (activeTab === 'map') {
+        if (mapMode === 'online') initOrRefreshLeaflet();
+        else renderOfflineRadar();
+      }
+    }
+
+    function addNewDay() {
+      const num = String(state.days.length + 1).padStart(2, '0');
+      state.days.push({ id: 'day-' + Date.now(), label: `DAY ${num}`, stops: [] });
+      state.selectedDayIndex = state.days.length - 1;
+      saveState();
+      renderAll();
+      showToast(`✦ 已新增 DAY ${num}`);
+    }
+
+    function deleteCurrentDay() {
+      if (state.days.length <= 1) return;
+      state.days.splice(state.selectedDayIndex, 1);
+      state.days.forEach((d, i) => { d.label = `DAY ${String(i + 1).padStart(2, '0')}`; });
+      state.selectedDayIndex = Math.max(0, state.selectedDayIndex - 1);
+      saveState();
+      renderAll();
+      showToast('已刪除該日行程');
+    }
+
+    function updateStopTime(idx, newTime) {
+      if (!newTime) return;
+      state.days[state.selectedDayIndex].stops[idx].time = newTime;
+      saveState();
+      renderHeroDashboard();
+      showToast(`🕒 時間已更新為 ${newTime}`);
+    }
+
+    function toggleStopDone(idx) {
+      const stop = state.days[state.selectedDayIndex].stops[idx];
+      stop.done = !stop.done;
+      saveState();
+      renderAll();
+    }
+
+    function moveStop(idx, delta) {
+      const stops = state.days[state.selectedDayIndex].stops;
+      const target = idx + delta;
+      if (target < 0 || target >= stops.length) return;
+      [stops[idx], stops[target]] = [stops[target], stops[idx]];
+      saveState();
+      renderAll();
+    }
+
+    function deleteStop(idx) {
+      const removed = state.days[state.selectedDayIndex].stops.splice(idx, 1)[0];
+      saveState();
+      renderAll();
+      showToast(`已移除「${removed.title}」`);
+    }
+
+    function openAddStopModal() {
+      document.getElementById('stop-title-input').value = '';
+      document.getElementById('stop-notes-input').value = '';
+      openModal('add-stop-modal');
+    }
+
+    function confirmAddStop() {
+      const title = document.getElementById('stop-title-input').value.trim();
+      const time = document.getElementById('stop-time-input').value || '13:00';
+      const category = document.getElementById('stop-cat-input').value;
+      const zoneId = document.getElementById('stop-zone-input').value;
+      const notes = document.getElementById('stop-notes-input').value.trim();
+      if (!title) {
+        showToast('請輸入地點或餐廳名稱！');
+        return;
+      }
+      const stops = state.days[state.selectedDayIndex].stops;
+      stops.push({ id: 's-' + Date.now(), time, title, zoneId, category, notes, done: false });
+      stops.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      saveState();
+      closeModal('add-stop-modal');
+      renderAll();
+      showToast(`✦ 已加入 ${state.days[state.selectedDayIndex].label} 時間軸！`);
+    }
+
+    // Helper: Add minutes to HH:MM string rounded to nearest 5 minutes
+    function addMinutesToTime(hhmm, addMins) {
+      const parts = (hhmm || '10:00').split(':');
+      let total = (parseInt(parts[0], 10) || 10) * 60 + (parseInt(parts[1], 10) || 0) + addMins;
+      total = Math.round(total / 5) * 5;
+      const h = Math.min(23, Math.floor(total / 60));
+      const m = total % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    /**
+     * 1-Tap Nearest-Neighbor Route Optimizer + Sequential Timeline Timestamp Recalculator
+     */
+    function optimizeCurrentDayRoute() {
+      const currentDay = state.days[state.selectedDayIndex];
+      if (!currentDay || currentDay.stops.length < 2) {
+        showToast('至少要有 2 個行程點先可以順路排程喔！');
+        return;
+      }
+
+      const hotelZone = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+
+      // Distance before
+      let beforeKm = 0;
+      let prev = hotelZone;
+      currentDay.stops.forEach(s => {
+        const z = TAIPEI_ZONES[s.zoneId] || TAIPEI_ZONES.main_stn;
+        beforeKm += calcDistanceKm(prev.lat, prev.lng, z.lat, z.lng);
+        prev = z;
+      });
+
+      // Preserve earliest start time of the day (or default 10:00)
+      const earliestTime = currentDay.stops
+        .map(s => s.time || '10:00')
+        .sort()[0] || '10:00';
+
+      // Nearest-Neighbor traversal from Hotel Base
+      const remaining = [...currentDay.stops];
+      const ordered = [];
+      let currCoord = hotelZone;
+
+      while (remaining.length > 0) {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        remaining.forEach((cand, i) => {
+          const cz = TAIPEI_ZONES[cand.zoneId] || TAIPEI_ZONES.main_stn;
+          const d = calcDistanceKm(currCoord.lat, currCoord.lng, cz.lat, cz.lng);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        });
+        const chosen = remaining.splice(bestIdx, 1)[0];
+        ordered.push(chosen);
+        currCoord = TAIPEI_ZONES[chosen.zoneId] || TAIPEI_ZONES.main_stn;
+      }
+
+      // Recalculate clean sequential timestamps with realistic stay + transit buffers
+      let runningClock = earliestTime;
+      prev = hotelZone;
+      let afterKm = 0;
+
+      ordered.forEach((stop, idx) => {
+        const z = TAIPEI_ZONES[stop.zoneId] || TAIPEI_ZONES.main_stn;
+        const legKm = calcDistanceKm(prev.lat, prev.lng, z.lat, z.lng);
+        afterKm += legKm;
+        if (idx === 0) {
+          stop.time = runningClock;
+        } else {
+          const transitMins = estimateTransitInfo(legKm).mins;
+          const prevStayMins = 90; // ~1.5 hr realistic stay per stop
+          runningClock = addMinutesToTime(runningClock, prevStayMins + transitMins);
+          stop.time = runningClock;
+        }
+        prev = z;
+      });
+
+      currentDay.stops = ordered;
+      saveState();
+      renderAll();
+
+      const saved = Math.max(0, beforeKm - afterKm);
+      showToast(saved > 0.2
+        ? `⚡ 已順路重排兼更新時間軸！慳咗 ${saved.toFixed(1)} km 車程`
+        : `⚡ 路線與時間軸已按最短距離排好（共 ${afterKm.toFixed(1)} km）`);
+    }
+
+    // ==================== TAB 2: DUAL-MODE MAP NAVIGATION (LEAFLET + OFFLINE VECTOR RADAR) ====================
+
+    function setMapMode(mode) {
+      if (mode === 'online' && (!navigator.onLine || typeof window.L === 'undefined')) {
+        mapMode = 'offline';
+        showToast('📡 目前無網絡，已自動切換至「離線雷達捷運圖」');
+      } else {
+        mapMode = mode;
+      }
+      renderMapTab();
+    }
+
+    function toggleMapFoodPins() {
+      showFoodPinsOnMap = !showFoodPinsOnMap;
+      renderMapTab();
+    }
+
+    function jumpToMapForStop(dayIdx, stopIdx) {
+      state.selectedDayIndex = dayIdx;
+      const stop = state.days[dayIdx]?.stops[stopIdx];
+      if (stop) {
+        selectedNavTarget = {
+          type: 'stop',
+          stopIndex: stopIdx,
+          title: stop.title,
+          zoneId: stop.zoneId,
+          time: stop.time,
+          notes: stop.notes
+        };
+      }
+      switchTab('map');
+    }
+
+    function jumpToMapForFood(foodId) {
+      const food = state.foods.find(f => f.id === foodId);
+      if (!food) return;
+      selectedNavTarget = {
+        type: 'food',
+        id: food.id,
+        title: `${food.name}（${food.hub}）`,
+        zoneId: food.zoneId,
+        time: '必食推介',
+        notes: `${food.exit} · ${food.tip || ''}`
+      };
+      showFoodPinsOnMap = true;
+      switchTab('map');
+    }
+
+    function selectNavTargetOnMap(targetObj) {
+      selectedNavTarget = targetObj;
+      renderNavControlSheet();
+      renderMapStopsStrip();
+      if (mapMode === 'online' && leafletMap) {
+        const z = TAIPEI_ZONES[targetObj.zoneId] || TAIPEI_ZONES.main_stn;
+        leafletMap.panTo([z.lat, z.lng], { animate: true });
+      } else {
+        renderOfflineRadar();
+      }
+    }
+
+    function locateUserGPS() {
+      if (!navigator.geolocation) {
+        showToast('瀏覽器唔支援 GPS，可撳旁邊「模擬喺台北車站」試玩！');
+        return;
+      }
+      showToast('📍 正在獲取 GPS 位置...');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          userGpsCoord = { lat: pos.coords.latitude, lng: pos.coords.longitude, isSimulated: false };
+          const distFromTaipei = calcDistanceKm(userGpsCoord.lat, userGpsCoord.lng, 25.0478, 121.5170);
+          renderMapTab();
+          if (distFromTaipei > 100) {
+            showToast(`📍 已定位（你目前離台北 ${Math.round(distFromTaipei)} km，可撳「模擬喺台北車站」體驗市內導航）`);
+          } else {
+            showToast('📍 已鎖定你喺台北嘅即時 GPS 位置！');
+          }
+        },
+        () => {
+          showToast('未能讀取 GPS 權限，可撳「模擬喺台北車站」測試距離與方位！');
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    }
+
+    function simulateTaipeiMainStationGPS() {
+      userGpsCoord = { lat: 25.0478, lng: 121.5170, isSimulated: true };
+      renderMapTab();
+      showToast('🧪 已模擬你身處「台北車站」，下方導航卡已顯示即時方位與距離！');
+    }
+
+    function renderMapTab() {
+      // 1. Mode buttons UI
+      const onBtn = document.getElementById('map-mode-online-btn');
+      const offBtn = document.getElementById('map-mode-offline-btn');
+      if (mapMode === 'online') {
+        onBtn.className = 'min-h-[42px] rounded-lg text-xs font-black chrome-surface !border-[#d9ff00] flex items-center justify-center gap-1.5';
+        offBtn.className = 'min-h-[42px] rounded-lg text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
+        document.getElementById('leaflet-map-box').classList.remove('hidden');
+        document.getElementById('offline-radar-box').classList.add('hidden');
+      } else {
+        offBtn.className = 'min-h-[42px] rounded-lg text-xs font-black chrome-surface !border-[#00f0ff] flex items-center justify-center gap-1.5';
+        onBtn.className = 'min-h-[42px] rounded-lg text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
+        document.getElementById('leaflet-map-box').classList.add('hidden');
+        document.getElementById('offline-radar-box').classList.remove('hidden');
+      }
+
+      // 2. Day pills & Food layer button
+      document.getElementById('map-day-pills').innerHTML = state.days.map((d, idx) => `
+        <button onclick="selectDay(${idx})" class="shrink-0 min-h-[34px] px-3 py-1 rounded-lg font-mono text-[11px] font-extrabold transition ${
+          idx === state.selectedDayIndex ? 'bg-[#d9ff00] text-black' : 'bg-white/10 text-slate-300'
+        }">${escapeHtml(d.label)}</button>
+      `).join('');
+
+      const foodBtn = document.getElementById('toggle-food-pins-btn');
+      foodBtn.className = showFoodPinsOnMap
+        ? 'min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#00f0ff]/20 text-[#00f0ff] border border-[#00f0ff]/50 transition'
+        : 'min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/5 text-slate-400 border border-white/10 transition';
+
+      // Ensure default selectedNavTarget exists
+      const currDay = state.days[state.selectedDayIndex];
+      if (!selectedNavTarget) {
+        if (currDay && currDay.stops.length > 0) {
+          const firstUnfinishedIdx = Math.max(0, currDay.stops.findIndex(s => !s.done));
+          const st = currDay.stops[firstUnfinishedIdx];
+          selectedNavTarget = { type: 'stop', stopIndex: firstUnfinishedIdx, title: st.title, zoneId: st.zoneId, time: st.time, notes: st.notes };
+        } else {
+          const hz = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+          selectedNavTarget = { type: 'hotel', title: state.driverCard?.hotelName || hz.name, zoneId: hz.id, time: '住宿基地', notes: hz.address };
+        }
+      }
+
+      renderMapStopsStrip();
+      renderNavControlSheet();
+
+      if (mapMode === 'online') initOrRefreshLeaflet();
+      else renderOfflineRadar();
+    }
+
+    function renderMapStopsStrip() {
+      const currDay = state.days[state.selectedDayIndex];
+      const stripEl = document.getElementById('map-stops-strip');
+      if (!currDay || currDay.stops.length === 0) {
+        stripEl.innerHTML = '';
+        return;
+      }
+      stripEl.innerHTML = currDay.stops.map((s, i) => {
+        const active = selectedNavTarget && selectedNavTarget.type === 'stop' && selectedNavTarget.stopIndex === i;
+        return `
+          <button onclick='selectNavTargetOnMap(${JSON.stringify({ type: "stop", stopIndex: i, title: s.title, zoneId: s.zoneId, time: s.time, notes: s.notes }).replace(/'/g, "&#39;")})' class="shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
+            active ? 'btn-acid' : 'metal-card text-slate-200'
+          }">
+            <span class="font-mono">#${i + 1}</span>
+            <span class="max-w-[125px] truncate">${escapeHtml(s.title)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function initOrRefreshLeaflet() {
+      if (typeof window.L === 'undefined' || !navigator.onLine) {
+        setMapMode('offline');
+        return;
+      }
+      const box = document.getElementById('leaflet-map-box');
+      if (!leafletInitialized) {
+        leafletMap = L.map(box, { zoomControl: false }).setView([25.0478, 121.5270], 13);
+        const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '© OSM'
+        });
+        tiles.on('tileerror', () => {
+          if (!navigator.onLine) setMapMode('offline');
+        });
+        tiles.addTo(leafletMap);
+        L.control.zoom({ position: 'bottomright' }).addTo(leafletMap);
+        leafletLayerGroup = L.layerGroup().addTo(leafletMap);
+        leafletInitialized = true;
+      }
+
+      setTimeout(() => leafletMap.invalidateSize(), 50);
+      leafletLayerGroup.clearLayers();
+
+      const hotelZone = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+      const routeCoords = [[hotelZone.lat, hotelZone.lng]];
+
+      // 1. Hotel Pin
+      const hotelIcon = L.divIcon({
+        className: '',
+        html: `<div class="acid-pin-marker" style="width:30px;height:30px;background:#ffffff;color:#090a0f;">🏨</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+      L.marker([hotelZone.lat, hotelZone.lng], { icon: hotelIcon })
+        .addTo(leafletLayerGroup)
+        .on('click', () => selectNavTargetOnMap({
+          type: 'hotel',
+          title: state.driverCard?.hotelName || hotelZone.name,
+          zoneId: hotelZone.id,
+          time: '住宿起點',
+          notes: state.driverCard?.hotelAddress || hotelZone.address
+        }));
+
+      // 2. Optional Food / Night Market Pins
+      if (showFoodPinsOnMap) {
+        state.foods.forEach((f, idx) => {
+          const fz = TAIPEI_ZONES[f.zoneId] || TAIPEI_ZONES.ningxia;
+          // Slight deterministic offset so pins in same market don't stack identically
+          const latOff = ((idx % 3) - 1) * 0.0014;
+          const lngOff = ((idx % 2) - 0.5) * 0.0016;
+          const fIcon = L.divIcon({
+            className: '',
+            html: `<div class="acid-pin-marker" style="width:24px;height:24px;background:#00f0ff;color:#090a0f;font-size:11px;">🍢</div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          L.marker([fz.lat + latOff, fz.lng + lngOff], { icon: fIcon })
+            .addTo(leafletLayerGroup)
+            .on('click', () => selectNavTargetOnMap({
+              type: 'food',
+              id: f.id,
+              title: `${f.name}（${f.hub}）`,
+              zoneId: f.zoneId,
+              time: `約 NT$${f.price}`,
+              notes: `${f.exit} · ${f.tip || ''}`
+            }));
+        });
+      }
+
+      // 3. Selected Day Itinerary Stops + Glowing Route Polyline
+      const currDay = state.days[state.selectedDayIndex];
+      if (currDay) {
+        currDay.stops.forEach((s, i) => {
+          const z = TAIPEI_ZONES[s.zoneId] || TAIPEI_ZONES.main_stn;
+          routeCoords.push([z.lat, z.lng]);
+          const isSelected = selectedNavTarget && selectedNavTarget.type === 'stop' && selectedNavTarget.stopIndex === i;
+          const bg = isSelected ? '#d9ff00' : '#e2e8f0';
+          const size = isSelected ? 32 : 26;
+          const pinIcon = L.divIcon({
+            className: '',
+            html: `<div class="acid-pin-marker" style="width:${size}px;height:${size}px;background:${bg};color:#090a0f;box-shadow:0 0 ${isSelected ? '16px #d9ff00' : '8px rgba(0,0,0,0.8)'};">${i + 1}</div>`,
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2]
+          });
+          L.marker([z.lat, z.lng], { icon: pinIcon, zIndexOffset: isSelected ? 900 : 400 })
+            .addTo(leafletLayerGroup)
+            .on('click', () => selectNavTargetOnMap({
+              type: 'stop',
+              stopIndex: i,
+              title: s.title,
+              zoneId: s.zoneId,
+              time: s.time,
+              notes: s.notes
+            }));
+        });
+      }
+
+      if (routeCoords.length > 1) {
+        L.polyline(routeCoords, { color: '#d9ff00', weight: 3.5, opacity: 0.9, dashArray: '6, 6' }).addTo(leafletLayerGroup);
+      }
+
+      // 4. User GPS Marker (if active and inside Taipei area)
+      if (userGpsCoord) {
+        const gpsIcon = L.divIcon({
+          className: '',
+          html: `<div class="acid-pin-marker" style="width:28px;height:28px;background:#00f0ff;color:#090a0f;border:2px solid #fff;">📍</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+        L.marker([userGpsCoord.lat, userGpsCoord.lng], { icon: gpsIcon, zIndexOffset: 1000 }).addTo(leafletLayerGroup);
+      }
+
+      // Focus selected target
+      if (selectedNavTarget) {
+        const tz = TAIPEI_ZONES[selectedNavTarget.zoneId] || TAIPEI_ZONES.main_stn;
+        leafletMap.setView([tz.lat, tz.lng], tz.id === 'jiufen' || tz.id === 'tamsui' ? 12 : 13);
+      }
+    }
+
+    /**
+     * Project real Taipei Lat/Lng onto Offline Radar SVG viewBox (440 x 330)
+     * Uses piecewise compression for far-east Jiufen so urban Taipei MRT stays spacious & accurate!
+     */
+    function projectLatLngToRadar(lat, lng) {
+      let effLng = lng;
+      if (lng > 121.60) {
+        effLng = 121.60 + (lng - 121.60) * 0.22; // Keep Jiufen neatly in top-right radar corner
+      }
+      const x = 38 + ((effLng - 121.43) / (121.66 - 121.43)) * 365;
+      const y = 300 - ((lat - 25.005) / (25.18 - 25.005)) * 270;
+      return {
+        x: Math.max(24, Math.min(416, x)),
+        y: Math.max(22, Math.min(308, y))
+      };
+    }
+
+    function buildMrtPathString(zoneIds) {
+      return zoneIds.map((id, idx) => {
+        const z = TAIPEI_ZONES[id];
+        const pt = projectLatLngToRadar(z.lat, z.lng);
+        return `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+      }).join(' ');
+    }
+
+    function renderOfflineRadar() {
+      // Draw schematic MRT lines plotted directly from real Taipei station coordinates
+      document.getElementById('mrt-red-path').setAttribute('d', buildMrtPathString(['tamsui', 'beitou', 'shilin', 'ningxia', 'zhongshan', 'main_stn', 'cksmh', 'yongkang', 'taipei101']));
+      document.getElementById('mrt-blue-path').setAttribute('d', buildMrtPathString(['longshan', 'ximen', 'main_stn', 'cksmh', 'huashan', 'daan_zhongxiao', 'songshan_scc']));
+      document.getElementById('mrt-green-path').setAttribute('d', buildMrtPathString(['gongguan', 'ximen', 'dadaocheng', 'zhongshan', 'raohe']));
+      document.getElementById('mrt-orange-path').setAttribute('d', buildMrtPathString(['ningxia', 'huashan', 'yongkang']));
+      document.getElementById('mrt-brown-path').setAttribute('d', buildMrtPathString(['daan_zhongxiao', 'taipei101']));
+
+      const layer = document.getElementById('radar-dynamic-layer');
+      let svgHtml = '';
+
+      const hotelZone = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+      const hotelPt = projectLatLngToRadar(hotelZone.lat, hotelZone.lng);
+
+      // Build day route polyline points
+      const currDay = state.days[state.selectedDayIndex];
+      const polyPts = [`${hotelPt.x.toFixed(1)},${hotelPt.y.toFixed(1)}`];
+      if (currDay) {
+        currDay.stops.forEach(s => {
+          const z = TAIPEI_ZONES[s.zoneId] || TAIPEI_ZONES.main_stn;
+          const pt = projectLatLngToRadar(z.lat, z.lng);
+          polyPts.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+        });
+      }
+
+      if (polyPts.length > 1) {
+        svgHtml += `<polyline points="${polyPts.join(' ')}" fill="none" stroke="#d9ff00" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.92" />`;
+      }
+
+      // Optional Food Hub Dots
+      if (showFoodPinsOnMap) {
+        FOOD_HUBS.forEach(h => {
+          const hz = TAIPEI_ZONES[h.zoneId];
+          if (!hz) return;
+          const pt = projectLatLngToRadar(hz.lat, hz.lng);
+          svgHtml += `
+            <g onclick="selectRadarFoodHub('${h.id}')" class="cursor-pointer">
+              <circle cx="${pt.x + 7}" cy="${pt.y - 6}" r="5.5" fill="#00f0ff" stroke="#090a0f" stroke-width="1.5" />
+              <text x="${pt.x + 7}" y="${pt.y - 14}" text-anchor="middle" fill="#00f0ff" font-size="8" font-weight="700">${h.id.slice(0, 4)}</text>
+            </g>
+          `;
+        });
+      }
+
+      // Hotel Pin
+      svgHtml += `
+        <g onclick="selectRadarHotel()" class="cursor-pointer">
+          <rect x="${hotelPt.x - 10}" y="${hotelPt.y - 10}" width="20" height="20" rx="6" fill="#ffffff" stroke="#090a0f" stroke-width="1.8" />
+          <text x="${hotelPt.x}" y="${hotelPt.y + 4}" text-anchor="middle" font-size="11">🏨</text>
+        </g>
+      `;
+
+      // Day Itinerary Numbered Chrome/Acid Pins
+      if (currDay) {
+        currDay.stops.forEach((s, idx) => {
+          const z = TAIPEI_ZONES[s.zoneId] || TAIPEI_ZONES.main_stn;
+          const pt = projectLatLngToRadar(z.lat, z.lng);
+          const isSel = selectedNavTarget && selectedNavTarget.type === 'stop' && selectedNavTarget.stopIndex === idx;
+          svgHtml += `
+            <g onclick="selectRadarStop(${idx})" class="cursor-pointer">
+              ${isSel ? `<circle cx="${pt.x}" cy="${pt.y}" r="15" fill="#d9ff00" class="radar-pulse" />` : ''}
+              <circle cx="${pt.x}" cy="${pt.y}" r="${isSel ? 11 : 8.5}" fill="${isSel ? '#d9ff00' : '#f1f5f9'}" stroke="#090a0f" stroke-width="2" />
+              <text x="${pt.x}" y="${pt.y + 3.5}" text-anchor="middle" fill="#090a0f" font-family="JetBrains Mono" font-size="9.5" font-weight="800">${idx + 1}</text>
+              <rect x="${pt.x - 34}" y="${pt.y + 12}" width="68" height="14" rx="4" fill="#090a0f" opacity="0.88" stroke="${isSel ? '#d9ff00' : '#475569'}" stroke-width="0.8" />
+              <text x="${pt.x}" y="${pt.y + 21.5}" text-anchor="middle" fill="${isSel ? '#d9ff00' : '#e2e8f0'}" font-size="8" font-weight="700">${escapeHtml(s.title.slice(0, 6))}</text>
+            </g>
+          `;
+        });
+      }
+
+      // User GPS Pin on Radar
+      if (userGpsCoord && calcDistanceKm(userGpsCoord.lat, userGpsCoord.lng, 25.0478, 121.5170) < 60) {
+        const gpt = projectLatLngToRadar(userGpsCoord.lat, userGpsCoord.lng);
+        svgHtml += `
+          <g>
+            <circle cx="${gpt.x}" cy="${gpt.y}" r="13" fill="#00f0ff" class="radar-pulse" />
+            <circle cx="${gpt.x}" cy="${gpt.y}" r="6" fill="#00f0ff" stroke="#ffffff" stroke-width="2" />
+          </g>
+        `;
+      }
+
+      layer.innerHTML = svgHtml;
+      applyRadarTransform();
+    }
+
+    function selectRadarStop(idx) {
+      const s = state.days[state.selectedDayIndex]?.stops[idx];
+      if (!s) return;
+      selectNavTargetOnMap({ type: 'stop', stopIndex: idx, title: s.title, zoneId: s.zoneId, time: s.time, notes: s.notes });
+    }
+
+    function selectRadarHotel() {
+      const hz = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+      selectNavTargetOnMap({
+        type: 'hotel',
+        title: state.driverCard?.hotelName || hz.name,
+        zoneId: hz.id,
+        time: '住宿基地',
+        notes: state.driverCard?.hotelAddress || hz.address
+      });
+    }
+
+    function selectRadarFoodHub(hubName) {
+      const f = state.foods.find(item => item.hub === hubName);
+      if (f) {
+        selectNavTargetOnMap({
+          type: 'food',
+          id: f.id,
+          title: `${f.name}（${f.hub}）`,
+          zoneId: f.zoneId,
+          time: `必食 NT$${f.price}`,
+          notes: `${f.exit} · ${f.tip || ''}`
+        });
+      }
+    }
+
+    function zoomRadar(factor) {
+      radarScale = Math.max(0.85, Math.min(2.6, radarScale * factor));
+      applyRadarTransform();
+    }
+
+    function resetRadarView() {
+      radarScale = 1;
+      radarTx = 0;
+      radarTy = 0;
+      applyRadarTransform();
+    }
+
+    function applyRadarTransform() {
+      const g = document.getElementById('radar-pan-group');
+      if (!g) return;
+      g.setAttribute('transform', `translate(${radarTx}, ${radarTy}) translate(220, 165) scale(${radarScale}) translate(-220, -165)`);
+    }
+
+    // Touch & Mouse Drag Pan on Offline Radar SVG
+    function bindRadarPanEvents() {
+      const svg = document.getElementById('radar-svg');
+      if (!svg) return;
+      const start = (x, y) => { isDraggingRadar = true; dragStartPt = { x: x - radarTx, y: y - radarTy }; };
+      const move = (x, y) => {
+        if (!isDraggingRadar) return;
+        radarTx = Math.max(-160, Math.min(160, x - dragStartPt.x));
+        radarTy = Math.max(-130, Math.min(130, y - dragStartPt.y));
+        applyRadarTransform();
+      };
+      const end = () => { isDraggingRadar = false; };
+
+      svg.addEventListener('mousedown', e => start(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+      window.addEventListener('mouseup', end);
+
+      svg.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      svg.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      svg.addEventListener('touchend', end);
+    }
+
+    function renderNavControlSheet() {
+      const sheet = document.getElementById('nav-control-sheet');
+      if (!selectedNavTarget) return;
+
+      const destZone = TAIPEI_ZONES[selectedNavTarget.zoneId] || TAIPEI_ZONES.main_stn;
+
+      // Determine reference origin: User GPS (if within 60km of Taipei), else previous stop or Hotel Base
+      let originLabel = '';
+      let originLat = 0, originLng = 0;
+
+      if (userGpsCoord && calcDistanceKm(userGpsCoord.lat, userGpsCoord.lng, destZone.lat, destZone.lng) < 80) {
+        originLabel = userGpsCoord.isSimulated ? '模擬位置（台北車站）' : '你目前 GPS 位置';
+        originLat = userGpsCoord.lat;
+        originLng = userGpsCoord.lng;
+      } else if (selectedNavTarget.type === 'stop' && selectedNavTarget.stopIndex > 0) {
+        const prevStop = state.days[state.selectedDayIndex]?.stops[selectedNavTarget.stopIndex - 1];
+        const pz = TAIPEI_ZONES[prevStop?.zoneId] || TAIPEI_ZONES.ximen;
+        originLabel = `上一站（${prevStop?.title.slice(0, 8) || pz.name}）`;
+        originLat = pz.lat;
+        originLng = pz.lng;
+      } else {
+        const hz = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+        originLabel = `住宿起點（${hz.name}）`;
+        originLat = hz.lat;
+        originLng = hz.lng;
+      }
+
+      const distKm = calcDistanceKm(originLat, originLng, destZone.lat, destZone.lng);
+      const compass = distKm < 0.08 ? '已到達附近' : calcCompassDirection(originLat, originLng, destZone.lat, destZone.lng);
+      const transit = estimateTransitInfo(distKm);
+      const taxiMins = Math.max(4, Math.round(distKm * 2.1 + 3));
+
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${destZone.lat},${destZone.lng}&travelmode=transit`;
+      const appleUrl = `https://maps.apple.com/?daddr=${destZone.lat},${destZone.lng}&dirflg=r`;
+
+      sheet.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="bg-[#090a0f] text-[#d9ff00] font-mono text-[10px] font-extrabold px-2 py-0.5 rounded">${escapeHtml(selectedNavTarget.time || 'TARGET')}</span>
+              <span class="text-xs font-extrabold text-slate-800">${escapeHtml(destZone.name)}</span>
+              <span class="font-mono text-[10px] font-bold text-slate-600">${destZone.lat.toFixed(3)}, ${destZone.lng.toFixed(3)}</span>
+            </div>
+            <h3 class="text-base font-black text-slate-950 mt-1 leading-snug">${escapeHtml(selectedNavTarget.title)}</h3>
+          </div>
+        </div>
+
+        <!-- Distance, Compass & Multi-Modal ETA Grid -->
+        <div class="bg-slate-900 text-white rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-300">
+            <span>📍 由 <strong class="text-[#d9ff00]">${escapeHtml(originLabel)}</strong> 出發</span>
+            <span class="font-mono font-bold text-[#00f0ff]">🧭 ${compass} · ${distKm < 1 ? (distKm * 1000).toFixed(0) + 'm' : distKm.toFixed(1) + ' km'}</span>
+          </div>
+          <div class="text-xs font-bold text-white">
+            ${transit.icon} 建議交通：${escapeHtml(transit.text)} ｜ 🚕 的士約 ${taxiMins} 分鐘
+          </div>
+          <div class="text-[11px] text-slate-300 pt-1 border-t border-white/10">
+            🚇 捷運出口 & 貼士：<strong class="text-white">${escapeHtml(destZone.mrt)}</strong>${selectedNavTarget.notes ? ` · ${escapeHtml(selectedNavTarget.notes)}` : ''}
+          </div>
+        </div>
+
+        <!-- 3 Deep-Link & Offline Driver Action Buttons -->
+        <div class="grid grid-cols-12 gap-2">
+          <a href="${gmapsUrl}" target="_blank" rel="noopener" class="col-span-5 min-h-[46px] rounded-xl bg-[#090a0f] hover:bg-slate-900 text-[#d9ff00] text-xs font-black flex items-center justify-center gap-1 shadow">
+            <span>🚀</span> Google 路線
+          </a>
+          <a href="${appleUrl}" target="_blank" rel="noopener" class="col-span-4 min-h-[46px] rounded-xl bg-white/90 hover:bg-white text-slate-950 border border-slate-900/20 text-xs font-black flex items-center justify-center gap-1 shadow-xs">
+            <span>🍎</span> Apple 地圖
+          </a>
+          <button onclick="openStopDriverCard()" class="col-span-3 min-h-[46px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center justify-center gap-1 shadow-xs">
+            <span>🚕</span> 司機卡
+          </button>
+        </div>
+      `;
+    }
+
+    function openStopDriverCard() {
+      if (!selectedNavTarget) return;
+      const z = TAIPEI_ZONES[selectedNavTarget.zoneId] || TAIPEI_ZONES.main_stn;
+      document.getElementById('fs-hotel-name').textContent = selectedNavTarget.title;
+      document.getElementById('fs-hotel-address').textContent = `${z.address}（${z.mrt}）`;
+      openModal('driver-fullscreen-modal');
+    }
+
+    // ==================== TAB 3: NIGHT MARKETS & MUST-EAT CHECKLIST ====================
+
+    function renderFoodTab() {
+      const eatenCount = state.foods.filter(f => f.eaten).length;
+      document.getElementById('food-progress-badge').textContent = `${eatenCount}/${state.foods.length} 已食`;
+
+      // Hub Filter Chips
+      const hubs = ['ALL', ...FOOD_HUBS.map(h => h.id)];
+      document.getElementById('food-hub-filters').innerHTML = hubs.map(h => `
+        <button onclick="setFoodHubFilter('${escapeJs(h)}')" class="shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
+          foodHubFilter === h ? 'chrome-surface !border-[#d9ff00]' : 'metal-card text-slate-300'
+        }">${h === 'ALL' ? '全部商圈夜市' : escapeHtml(h)}</button>
+      `).join('');
+
+      // Status Filter Chips
+      const statuses = [
+        { id: 'ALL', label: `全部清單 (${state.foods.length})` },
+        { id: 'TODO', label: `只睇未食 (${state.foods.length - eatenCount})` },
+        { id: 'FAV', label: `★ 必食收藏 (${state.foods.filter(f => f.fav).length})` }
+      ];
+      document.getElementById('food-status-filters').innerHTML = statuses.map(s => `
+        <button onclick="setFoodStatusFilter('${s.id}')" class="shrink-0 min-h-[36px] px-3 py-1 rounded-lg text-[11px] font-extrabold transition ${
+          foodStatusFilter === s.id ? 'bg-[#d9ff00] text-black' : 'bg-white/10 text-slate-300'
+        }">${s.label}</button>
+      `).join('');
+
+      const filtered = state.foods.filter(f => {
+        if (foodHubFilter !== 'ALL' && f.hub !== foodHubFilter) return false;
+        if (foodStatusFilter === 'TODO' && f.eaten) return false;
+        if (foodStatusFilter === 'FAV' && !f.fav) return false;
+        return true;
+      });
+
+      const listEl = document.getElementById('food-cards-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="metal-card rounded-2xl p-7 text-center space-y-2">
+            <div class="text-2xl">🧋</div>
+            <div class="text-sm font-bold text-white">呢個篩選暫無美食項目</div>
+            <button onclick="setFoodHubFilter('ALL');setFoodStatusFilter('ALL');" class="text-xs font-extrabold text-[#d9ff00] underline">顯示全部必食</button>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const hkd = (item.price / state.exchangeRate).toFixed(0);
+        return `
+          <div class="metal-card ${item.eaten ? 'opacity-65 border-emerald-400/40' : ''} rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-black bg-[#d9ff00] text-black px-2 py-0.5 rounded-md">${escapeHtml(item.hub)}</span>
+                  <span class="font-mono text-xs font-extrabold text-[#00f0ff]">NT$${item.price} <span class="text-slate-400">(≈HK$${hkd})</span></span>
+                </div>
+                <h4 class="text-base font-black ${item.eaten ? 'line-through text-slate-400' : 'text-white'} mt-1 leading-snug">${escapeHtml(item.name)}</h4>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="toggleFoodFav('${item.id}')" class="w-9 h-9 rounded-xl bg-white/10 text-sm flex items-center justify-center ${item.fav ? 'text-[#d9ff00]' : 'text-slate-500'}" title="必食收藏">★</button>
+                <button onclick="toggleFoodEaten('${item.id}')" class="min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-black transition ${
+                  item.eaten ? 'bg-emerald-500 text-black' : 'bg-white/10 text-slate-200 border border-white/15'
+                }">${item.eaten ? '✓ 已食' : '未食'}</button>
+              </div>
+            </div>
+
+            <div class="bg-black/45 rounded-xl px-3 py-2 text-xs space-y-0.5 border border-white/5">
+              <div class="font-bold text-slate-200">🚇 ${escapeHtml(item.exit)}</div>
+              ${item.tip ? `<div class="text-slate-400">💡 ${escapeHtml(item.tip)}</div>` : ''}
+            </div>
+
+            <!-- 3 Instant Actions: Navigate, Add to Timeline, Quick Expense -->
+            <div class="grid grid-cols-12 gap-1.5 pt-0.5">
+              <button onclick="jumpToMapForFood('${item.id}')" class="col-span-4 min-h-[42px] rounded-xl btn-chrome text-xs font-black flex items-center justify-center gap-1">
+                <span>🧭</span> 導航
+              </button>
+              <button onclick="promptScheduleFood('${item.id}')" class="col-span-4 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/15 text-xs font-extrabold flex items-center justify-center">
+                ＋排入時間軸
+              </button>
+              <button onclick="quickExpenseFromFood('${item.id}')" class="col-span-3 min-h-[42px] rounded-xl bg-[#d9ff00]/15 hover:bg-[#d9ff00]/25 text-[#d9ff00] border border-[#d9ff00]/40 text-xs font-extrabold flex items-center justify-center">
+                ＄記帳
+              </button>
+              <button onclick="deleteFoodItem('${item.id}')" class="col-span-1 min-h-[42px] rounded-xl bg-white/5 hover:text-rose-400 text-slate-500 text-xs font-bold">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setFoodHubFilter(h) { foodHubFilter = h; renderFoodTab(); }
+    function setFoodStatusFilter(s) { foodStatusFilter = s; renderFoodTab(); }
+
+    function toggleFoodEaten(id) {
+      const f = state.foods.find(x => x.id === id);
+      if (!f) return;
+      f.eaten = !f.eaten;
+      saveState();
+      renderFoodTab();
+    }
+
+    function toggleFoodFav(id) {
+      const f = state.foods.find(x => x.id === id);
+      if (!f) return;
+      f.fav = !f.fav;
+      saveState();
+      renderFoodTab();
+    }
+
+    function deleteFoodItem(id) {
+      state.foods = state.foods.filter(x => x.id !== id);
+      saveState();
+      renderFoodTab();
+      showToast('已移除該項美食');
+    }
+
+    function openAddFoodModal() {
+      document.getElementById('food-name-input').value = '';
+      document.getElementById('food-price-input').value = '';
+      document.getElementById('food-exit-input').value = '';
+      document.getElementById('food-tip-input').value = '';
+      openModal('add-food-modal');
+    }
+
+    function confirmAddFood() {
+      const name = document.getElementById('food-name-input').value.trim();
+      const hub = document.getElementById('food-hub-input').value;
+      const price = parseFloat(document.getElementById('food-price-input').value) || 100;
+      const exit = document.getElementById('food-exit-input').value.trim() || '捷運站步行可達';
+      const tip = document.getElementById('food-tip-input').value.trim();
+      if (!name) {
+        showToast('請輸入美食或店舖名稱！');
+        return;
+      }
+      const hubMeta = FOOD_HUBS.find(h => h.id === hub) || FOOD_HUBS[0];
+      state.foods.unshift({ id: 'f-' + Date.now(), name, hub, zoneId: hubMeta.zoneId, exit, price, tip, eaten: false, fav: true });
+      saveState();
+      closeModal('add-food-modal');
+      renderFoodTab();
+      showToast(`✦ 已新增「${name}」到必食清單！`);
+    }
+
+    function promptScheduleFood(foodId) {
+      const food = state.foods.find(f => f.id === foodId);
+      if (!food) return;
+      pendingFoodToSchedule = food;
+      document.getElementById('pick-day-food-name').textContent = `${food.name}（${food.hub}）`;
+      document.getElementById('pick-day-buttons').innerHTML = state.days.map((d, idx) => `
+        <button onclick="confirmScheduleFoodToDay(${idx})" class="min-h-[48px] rounded-xl btn-chrome font-black text-xs">
+          排入 ${escapeHtml(d.label)} (${d.stops.length}站)
+        </button>
+      `).join('');
+      openModal('pick-day-modal');
+    }
+
+    function confirmScheduleFoodToDay(dayIdx) {
+      if (!pendingFoodToSchedule) return;
+      const f = pendingFoodToSchedule;
+      const time = document.getElementById('pick-day-time-input').value || '19:30';
+      const stops = state.days[dayIdx].stops;
+      stops.push({
+        id: 's-' + Date.now(),
+        time,
+        title: `${f.name}（${f.hub}）`,
+        zoneId: f.zoneId || 'ningxia',
+        category: '🍢 夜市掃街',
+        notes: `${f.exit}${f.tip ? ' · ' + f.tip : ''}`,
+        done: false
+      });
+      stops.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      state.selectedDayIndex = dayIdx;
+      pendingFoodToSchedule = null;
+      saveState();
+      closeModal('pick-day-modal');
+      renderAll();
+      showToast(`✦ 已排入 ${state.days[dayIdx].label} (${time})！`);
+    }
+
+    function quickExpenseFromFood(foodId) {
+      const food = state.foods.find(f => f.id === foodId);
+      if (!food) return;
+      switchTab('expenses');
+      document.getElementById('exp-title').value = food.name;
+      document.getElementById('exp-amount').value = food.price;
+      document.getElementById('exp-category').value = '🍢 夜市飲食';
+      setExpenseCurrency('TWD');
+      const badge = document.getElementById('expense-prefill-badge');
+      badge.classList.remove('hidden');
+      setTimeout(() => badge.classList.add('hidden'), 4000);
+      showToast(`＄ 已帶入「${food.name}」NT$${food.price}！`);
+    }
+
+    // ==================== TAB 4: TWD/HKD EXPENSE TRACKER & MINIMUM-TRANSFER SPLIT ====================
+
+    function updateExchangeRate(val) {
+      const num = parseFloat(val);
+      if (!num || num <= 0) {
+        showToast('請輸入有效匯率');
+        renderExpensesTab();
+        return;
+      }
+      state.exchangeRate = num;
+      saveState();
+      renderAll();
+      showToast(`💱 匯率已更新：1 HK$ = ${num} NT$`);
+    }
+
+    function setExpenseCurrency(curr) {
+      currentExpenseCurrency = curr;
+      const twdBtn = document.getElementById('curr-btn-twd');
+      const hkdBtn = document.getElementById('curr-btn-hkd');
+      if (curr === 'TWD') {
+        twdBtn.className = 'text-xs font-black rounded-lg bg-[#d9ff00] text-black transition';
+        hkdBtn.className = 'text-xs font-bold rounded-lg text-slate-300 transition';
+      } else {
+        hkdBtn.className = 'text-xs font-black rounded-lg bg-[#d9ff00] text-black transition';
+        twdBtn.className = 'text-xs font-bold rounded-lg text-slate-300 transition';
+      }
+    }
+
+    function addFriend() {
+      const input = document.getElementById('new-friend-input');
+      const name = input.value.trim();
+      if (!name) return;
+      if (state.friends.includes(name)) {
+        showToast('呢個名已經喺名單入面啦！');
+        return;
+      }
+      state.friends.push(name);
+      selectedSplitters.push(name);
+      input.value = '';
+      saveState();
+      renderAll();
+      showToast(`👥 已加入旅伴：${name}`);
+    }
+
+    function removeFriend(name) {
+      if (state.friends.length <= 2) {
+        showToast('至少保留 2 位旅伴先可以計分帳！');
+        return;
+      }
+      const inUse = state.expenses.some(e => e.payer === name || e.splitters.includes(name));
+      if (inUse) {
+        showToast(`「${name}」已有帳單紀錄，請先刪除相關帳單再移除`);
+        return;
+      }
+      state.friends = state.friends.filter(f => f !== name);
+      selectedSplitters = selectedSplitters.filter(f => f !== name);
+      saveState();
+      renderAll();
+    }
+
+    function toggleSplitterChip(name) {
+      if (selectedSplitters.includes(name)) {
+        if (selectedSplitters.length === 1) {
+          showToast('至少要有 1 個人分擔呢筆數！');
+          return;
+        }
+        selectedSplitters = selectedSplitters.filter(n => n !== name);
+      } else {
+        selectedSplitters.push(name);
+      }
+      renderSplitterChips();
+    }
+
+    function selectAllSplitters() {
+      selectedSplitters = [...state.friends];
+      renderSplitterChips();
+    }
+
+    function renderSplitterChips() {
+      selectedSplitters = selectedSplitters.filter(n => state.friends.includes(n));
+      if (selectedSplitters.length === 0) selectedSplitters = [...state.friends];
+      document.getElementById('exp-splitters-container').innerHTML = state.friends.map(name => {
+        const active = selectedSplitters.includes(name);
+        return `
+          <button type="button" onclick="toggleSplitterChip('${escapeJs(name)}')" class="min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition border ${
+            active
+              ? 'bg-[#d9ff00] text-black border-[#d9ff00]'
+              : 'bg-black/40 text-slate-400 border-slate-700'
+          }">${active ? '✓ ' : ''}${escapeHtml(name)}</button>
+        `;
+      }).join('');
+    }
+
+    function submitNewExpense() {
+      const title = document.getElementById('exp-title').value.trim();
+      const amount = parseFloat(document.getElementById('exp-amount').value);
+      const payer = document.getElementById('exp-payer').value;
+      const category = document.getElementById('exp-category').value;
+      if (!title || !amount || amount <= 0) {
+        showToast('請填妥消費項目同有效金額！');
+        return;
+      }
+      state.expenses.unshift({
+        id: 'e-' + Date.now(),
+        title,
+        amount,
+        currency: currentExpenseCurrency,
+        payer,
+        splitters: [...selectedSplitters],
+        category,
+        time: state.days[state.selectedDayIndex]?.label || 'TRIP'
+      });
+      document.getElementById('exp-title').value = '';
+      document.getElementById('exp-amount').value = '';
+      saveState();
+      renderAll();
+      showToast(`💰 已記帳：${title} (${currentExpenseCurrency === 'TWD' ? 'NT$' : 'HK$'}${amount})`);
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      saveState();
+      renderAll();
+      showToast('已刪除該筆帳單');
+    }
+
+    function calculateSettlements() {
+      const rate = state.exchangeRate || 4.15;
+      const balances = {};
+      state.friends.forEach(f => { balances[f] = 0; });
+      let totalHkd = 0;
+
+      state.expenses.forEach(exp => {
+        const hkd = exp.currency === 'TWD' ? (exp.amount / rate) : exp.amount;
+        totalHkd += hkd;
+        balances[exp.payer] = (balances[exp.payer] || 0) + hkd;
+        const sp = exp.splitters.length > 0 ? exp.splitters : state.friends;
+        const share = hkd / sp.length;
+        sp.forEach(p => { balances[p] = (balances[p] || 0) - share; });
+      });
+
+      const debtors = [];
+      const creditors = [];
+      Object.entries(balances).forEach(([person, net]) => {
+        if (net < -0.05) debtors.push({ person, amount: -net });
+        else if (net > 0.05) creditors.push({ person, amount: net });
+      });
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
+      const transfers = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amount, creditors[j].amount);
+        if (pay > 0.05) {
+          transfers.push({ from: debtors[i].person, to: creditors[j].person, hkd: pay, twd: pay * rate });
+        }
+        debtors[i].amount -= pay;
+        creditors[j].amount -= pay;
+        if (debtors[i].amount <= 0.05) i++;
+        if (creditors[j].amount <= 0.05) j++;
+      }
+      return { totalHkd, totalTwd: totalHkd * rate, transfers };
+    }
+
+    function renderExpensesTab() {
+      document.getElementById('exchange-rate-input').value = state.exchangeRate;
+      document.getElementById('friends-count-label').textContent = `${state.friends.length} 人`;
+
+      document.getElementById('friends-chips-container').innerHTML = state.friends.map(name => `
+        <button onclick="removeFriend('${escapeJs(name)}')" class="min-h-[36px] px-3 py-1 rounded-xl bg-white/10 hover:bg-rose-500/20 hover:text-rose-300 text-xs font-bold text-white flex items-center gap-1.5">
+          <span>${escapeHtml(name)}</span><span class="text-[10px] opacity-50">✕</span>
+        </button>
+      `).join('');
+
+      const payerSel = document.getElementById('exp-payer');
+      const prev = payerSel.value;
+      payerSel.innerHTML = state.friends.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+      if (state.friends.includes(prev)) payerSel.value = prev;
+
+      renderSplitterChips();
+
+      const { transfers } = calculateSettlements();
+      const settleEl = document.getElementById('settlement-list');
+      if (transfers.length === 0) {
+        settleEl.innerHTML = `<div class="text-xs font-bold text-slate-700 bg-slate-900/10 rounded-xl p-3 text-center">🎉 大家數目已平，無需轉帳！</div>`;
+      } else {
+        settleEl.innerHTML = transfers.map(t => `
+          <div class="bg-[#090a0f] text-white rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-xs font-extrabold">
+              <span class="text-rose-300">${escapeHtml(t.from)}</span>
+              <span class="text-[#d9ff00] font-mono">➔ 俾</span>
+              <span class="text-[#00f0ff]">${escapeHtml(t.to)}</span>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-sm font-black text-[#d9ff00]">HK$ ${t.hkd.toFixed(1)}</div>
+              <div class="text-[10px] text-slate-400">≈ NT$ ${Math.round(t.twd)}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('expense-count-label').textContent = `${state.expenses.length} 筆`;
+      const histEl = document.getElementById('expense-history-list');
+      if (state.expenses.length === 0) {
+        histEl.innerHTML = `<div class="metal-card rounded-2xl p-6 text-center text-xs text-slate-400">暫未有消費紀錄</div>`;
+      } else {
+        histEl.innerHTML = state.expenses.map(exp => {
+          const isTwd = exp.currency === 'TWD';
+          const hkdVal = isTwd ? exp.amount / state.exchangeRate : exp.amount;
+          const twdVal = isTwd ? exp.amount : exp.amount * state.exchangeRate;
+          return `
+            <div class="metal-card rounded-2xl p-3.5 flex items-center justify-between gap-2">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold bg-white/10 text-slate-300 px-2 py-0.5 rounded">${escapeHtml(exp.category)}</span>
+                  <span class="text-sm font-black text-white truncate">${escapeHtml(exp.title)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">
+                  <strong class="text-[#d9ff00]">${escapeHtml(exp.payer)}</strong> 先俾 · ${exp.splitters.map(escapeHtml).join('、')} 夾
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="text-right font-mono">
+                  <div class="text-sm font-black text-white">${isTwd ? `NT$ ${exp.amount}` : `HK$ ${exp.amount.toFixed(1)}`}</div>
+                  <div class="text-[11px] text-[#00f0ff]">${isTwd ? `HK$ ${hkdVal.toFixed(1)}` : `NT$ ${Math.round(twdVal)}`}</div>
+                </div>
+                <button onclick="deleteExpense('${exp.id}')" class="w-8 h-8 rounded-lg bg-white/5 hover:text-rose-400 text-slate-400 text-xs font-bold">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function copyWhatsAppSettlement() {
+      const { totalHkd, totalTwd, transfers } = calculateSettlements();
+      const lines = [
+        `✦ *【TAIPEI.GO 台北旅伴夾錢結算】*`,
+        `全團總花費：HK$ ${totalHkd.toFixed(1)}（約 NT$ ${Math.round(totalTwd).toLocaleString()}）`,
+        `匯率：1 HK$ = ${state.exchangeRate} NT$`,
+        `------------------`
+      ];
+      if (transfers.length === 0) {
+        lines.push(`🎉 大家數目已平！`);
+      } else {
+        lines.push(`*最簡 PayMe / FPS 轉帳清單：*`);
+        transfers.forEach(t => {
+          lines.push(`• *${t.from}* ➔ 俾 *${t.to}*：*HK$ ${t.hkd.toFixed(1)}* (約 NT$${Math.round(t.twd)})`);
+        });
+      }
+      copyTextToClipboard(lines.join('\n'), '📋 已複製 WhatsApp 夾錢明細！');
+    }
+
+    // ==================== TAB 5: TOOLKIT, BASE64 SYNC & DRIVER CARD ====================
+
+    function renderToolkitTab() {
+      document.getElementById('hotel-zone-select').value = state.hotelZoneId || 'ximen';
+      document.getElementById('driver-hotel-name').value = state.driverCard?.hotelName || '';
+      document.getElementById('driver-hotel-address').value = state.driverCard?.hotelAddress || '';
+    }
+
+    function saveDriverCardInfo() {
+      state.driverCard = {
+        hotelName: document.getElementById('driver-hotel-name').value.trim(),
+        hotelAddress: document.getElementById('driver-hotel-address').value.trim()
+      };
+      saveState();
+    }
+
+    function openDriverFullscreen() {
+      const hz = TAIPEI_ZONES[state.hotelZoneId] || TAIPEI_ZONES.ximen;
+      document.getElementById('fs-hotel-name').textContent = state.driverCard?.hotelName || hz.name;
+      document.getElementById('fs-hotel-address').textContent = state.driverCard?.hotelAddress || hz.address;
+      openModal('driver-fullscreen-modal');
+    }
+
+    // UTF-8 safe Base64 Sync String Encoder/Decoder
+    function encodeStateToBase64() {
+      const json = JSON.stringify(state);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return 'TPGO1:' + btoa(bin);
+    }
+
+    function decodeSyncPayload(raw) {
+      if (raw.startsWith('TPGO1:')) {
+        const bin = atob(raw.slice(6).trim());
+        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+      return JSON.parse(raw); // Also supports raw JSON backwards-compatibly
+    }
+
+    function copySyncCode() {
+      const code = encodeStateToBase64();
+      document.getElementById('sync-json-textarea').value = code;
+      copyTextToClipboard(code, '📋 已複製 Base64 同步碼！貼去 WhatsApp 俾朋友即可');
+    }
+
+    function importSyncCode() {
+      const raw = document.getElementById('sync-json-textarea').value.trim();
+      if (!raw) {
+        showToast('請先貼上朋友傳嚟嘅同步碼！');
+        return;
+      }
+      try {
+        const parsed = decodeSyncPayload(raw);
+        if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.foods)) {
+          showToast('同步碼格式唔正確');
+          return;
+        }
+        state = parsed;
+        selectedSplitters = [...state.friends];
+        saveState();
+        closeModal('sync-modal');
+        renderAll();
+        showToast('✦ 成功載入朋友嘅行程同分帳資料！');
+      } catch (e) {
+        showToast('同步碼解析失敗，請確認完整複製');
+      }
+    }
+
+    function downloadBackupFile() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `taipei-go-acid-chrome-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('💾 已下載 JSON 備份檔！');
+    }
+
+    function resetToDemoData() {
+      state = getDefaultState();
+      selectedSplitters = [...state.friends];
+      selectedNavTarget = null;
+      saveState();
+      closeModal('reset-confirm-modal');
+      renderAll();
+      showToast('✦ 已還原預設 3 日台北 Acid Chrome 示範行程！');
+    }
+
+    function renderAll() {
+      renderWeatherUI();
+      renderHeroDashboard();
+      renderItinerary();
+      renderFoodTab();
+      renderExpensesTab();
+      renderToolkitTab();
+    }
+
+    // Boot App
+    window.addEventListener('DOMContentLoaded', () => {
+      updateNetworkBadge();
+      populateZoneSelects();
+      bindRadarPanEvents();
+      switchTab('itinerary');
+      refreshAllWeather(false);
+    });
+  </script>
+</body>
+</html>
